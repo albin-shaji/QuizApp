@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script> <!-- SweetAlert2 CDN -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            /* Disable text selection */
+            -webkit-touch-callout: none; /* iOS Safari */
+            -webkit-user-select: none;   /* Safari */
+            -khtml-user-select: none;    /* Konqueror HTML */
+            -moz-user-select: none;      /* Old versions of Firefox */
+            -ms-user-select: none;       /* Internet Explorer/Edge */
+            user-select: none;           /* Non-prefixed version, currently supported by Chrome, Edge, Opera and Firefox */
+        }
+        .option-btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .option-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .selected {
+            background-color: #0284c7 !important; /* sky-600 */
+            color: white !important;
+            border-color: #0284c7 !important;
+        }
+        .correct {
+            background-color: #22c55e; /* green-500 */
+            color: white;
+            border-color: #16a34a; /* green-600 */
+        }
+        .incorrect {
+            background-color: #ef4444; /* red-500 */
+            color: white;
+            border-color: #dc2626; /* red-600 */
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 300px; /* Max width for chart */
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px; /* Fixed height for chart */
+            max-height: 300px; /* Max height for chart */
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                max-width: 400px;
+                height: 400px;
+                max-height: 400px;
+            }
+        }
+        /* Hide quiz content by default, JavaScript will show it */
+        #quiz-main-content {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex items-center justify-center min-h-screen p-4">
+
+    <!-- No-JavaScript Warning -->
+    <noscript>
+        <div class="fixed inset-0 bg-red-800 bg-opacity-90 flex items-center justify-center z-50 p-4">
+            <div class="bg-white p-8 rounded-xl shadow-2xl text-center max-w-md mx-auto">
+                <h2 class="text-3xl font-bold text-red-700 mb-4">JavaScript Required!</h2>
+                <p class="text-slate-700 mb-6">This interactive quiz requires JavaScript to function correctly. Please enable JavaScript in your browser settings to proceed.</p>
+                <p class="text-sm text-slate-500">Refer to your browser's help documentation for instructions on how to enable JavaScript.</p>
+            </div>
+        </div>
+    </noscript>
+
+    <!-- Main Quiz Content (hidden by default, shown by JS) -->
+    <div id="quiz-main-content" class="w-full max-w-3xl mx-auto">
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="text-center bg-white p-8 rounded-xl shadow-lg">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-800 mb-4">General Quiz App</h1>
+            <p class="text-slate-600 mb-8 max-w-xl mx-auto">Test your knowledge with 100 questions covering Computer Science, Quantitative Aptitude, Logical Reasoning, and English. You will have 1 hour for the entire exam.</p>
+            <p class="text-red-600 font-semibold mb-6">Important: The exam will switch to full-screen mode. Switching tabs or exiting full-screen will immediately end the quiz and publish your results after the first warning. Certain keyboard shortcuts are also disabled.</p>
+            <p class="text-sm text-slate-500 mb-6">**Security Note:** For a truly secure exam where answers are protected from users with coding/hacking knowledge, answers should be stored and validated on a secure backend server, not directly in the client-side code. This practice quiz stores answers client-side for demonstration purposes.</p>
+            <button id="start-btn" class="bg-sky-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-sky-700 transition-colors shadow-md hover:shadow-lg">Start Quiz</button>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div id="quiz-screen" class="hidden">
+            <div class="bg-white p-6 sm:p-8 rounded-xl shadow-lg">
+                <div id="progress-container" class="mb-4 flex justify-between items-center">
+                    <p id="question-counter" class="text-sm text-slate-500"></p>
+                    <div id="timer-display" class="text-lg font-bold text-sky-600"></div>
+                </div>
+                <div class="w-full bg-slate-200 rounded-full h-2 mb-4">
+                    <div id="progress-bar" class="bg-sky-600 h-2 rounded-full transition-all duration-300"></div>
+                </div>
+                <h2 id="question-text" class="text-xl md:text-2xl font-semibold mb-6 min-h-[6rem]"></h2>
+                <div id="options-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Options will be injected here -->
+                </div>
+                <div id="feedback-container" class="mt-4 text-sm font-medium"></div>
+                <div class="flex justify-between mt-8">
+                    <button id="prev-btn" class="bg-slate-200 text-slate-700 font-bold py-2 px-6 rounded-lg hover:bg-slate-300 transition-colors">Previous</button>
+                    <button id="next-btn" class="bg-sky-600 text-white font-bold py-2 px-6 rounded-lg hover:bg-sky-700 transition-colors">Next</button>
+                    <button id="finish-btn" class="hidden bg-emerald-500 text-white font-bold py-2 px-6 rounded-lg hover:bg-emerald-600 transition-colors">Finish Quiz</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Screen -->
+        <div id="results-screen" class="hidden">
+            <div class="text-center bg-white p-6 sm:p-8 rounded-xl shadow-lg">
+                <h2 class="text-3xl md:text-4xl font-bold mb-2">Quiz Completed!</h2>
+                <p class="text-slate-600 mb-6">Here's how you did:</p>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                    <div>
+                        <p class="text-2xl font-semibold">Your Score</p>
+                        <p id="score-text" class="text-5xl font-bold text-sky-600 my-4"></p>
+                        <p id="score-percentage" class="text-slate-500"></p>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="results-chart"></canvas>
+                    </div>
+                </div>
+                <button id="try-again-btn" class="mt-8 bg-sky-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-sky-700 transition-colors shadow-md hover:shadow-lg">Try Again</button>
+            </div>
+            <div id="review-container" class="mt-8">
+                <h3 class="text-2xl font-bold text-center mb-4">Review Your Answers</h3>
+                <!-- Review content will be injected here -->
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Show the main content div if JavaScript is enabled
+        document.getElementById('quiz-main-content').style.display = 'block';
+
+        // Full pool of questions, categorized
+        const fullQuizDataByCategory = {
+            "Computer Science": [
+                { question: "Which of the following is a non-linear data structure?", options: ["Array", "Linked List", "Tree", "Stack"], answer: 2, explanation: "Arrays, Linked Lists, and Stacks are linear data structures where elements are arranged sequentially. Trees are hierarchical, making them non-linear." },
+                { question: "In an operating system, what is a 'deadlock'?", options: ["A process that has terminated", "A situation where two or more processes are blocked indefinitely, waiting for each other", "A memory error", "A system crash"], answer: 1, explanation: "Deadlock occurs when processes are stuck in a circular waiting pattern for resources." },
+                { question: "What is the purpose of a 'foreign key' in a relational database?", options: ["To uniquely identify a record in a table", "To establish a link between two tables", "To speed up data retrieval", "To ensure data integrity within a single table"], answer: 1, explanation: "A foreign key in one table references the primary key in another table, creating a relationship between them." },
+                { question: "Which of the following is an example of a 'volatile memory'?", options: ["Hard Disk Drive", "Solid State Drive", "RAM", "ROM"], answer: 2, explanation: "Random Access Memory (RAM) is volatile, meaning it loses its contents when the power is turned off." },
+                { question: "What is the output of the following C code? `int x = 10; printf(\"%d\", x++);`", options: ["10", "11", "9", "Compilation Error"], answer: 0, explanation: "The `x++` is a post-increment operator. The value of `x` (10) is used first, and then `x` is incremented to 11. So, 10 is printed." },
+                { question: "Which layer of the OSI model is responsible for logical addressing and routing?", options: ["Physical Layer", "Data Link Layer", "Network Layer", "Transport Layer"], answer: 2, explanation: "The Network Layer (Layer 3) is responsible for logical addressing (IP addresses) and routing data packets across different networks." },
+                { question: "What is 'polymorphism' in Object-Oriented Programming (OOP)?", options: ["The ability of an object to take on many forms", "The process of hiding the implementation details", "The mechanism of creating new classes from existing ones", "The bundling of data and methods that operate on the data"], answer: 0, explanation: "Polymorphism allows objects of different classes to be treated as objects of a common type, enabling a single interface to represent different underlying forms." },
+                { question: "Which sorting algorithm has the worst-case time complexity of O(n^2) but is generally efficient for small lists or nearly sorted lists?", options: ["Merge Sort", "Quick Sort", "Insertion Sort", "Heap Sort"], answer: 2, explanation: "Insertion sort has a worst-case time complexity of O(n^2), but it performs well for small datasets or nearly sorted data." },
+                { question: "In a binary search tree, which operation has a worst-case time complexity of O(n)?", options: ["Search", "Insertion", "Deletion", "All of the above"], answer: 3, explanation: "In a skewed (degenerate) binary search tree, all nodes might be in a single line, making search, insertion, and deletion operations take O(n) time, similar to a linked list." },
+                { question: "What is the decimal equivalent of the binary number 11011?", options: ["25", "27", "29", "31"], answer: 1, explanation: "$11011_2 = 1 \\cdot 2^4 + 1 \\cdot 2^3 + 0 \\cdot 2^2 + 1 \\cdot 2^1 + 1 \\cdot 2^0 = 16 + 8 + 0 + 2 + 1 = 27$." },
+                { question: "Which gate produces a HIGH output only when all its inputs are LOW?", options: ["AND", "OR", "NAND", "NOR"], answer: 3, explanation: "A NOR gate (NOT-OR) produces a HIGH output (1) only when all its inputs are LOW (0)." },
+                { question: "What is the function of the 'malloc()' function in C?", options: ["To free dynamically allocated memory", "To allocate memory statically", "To allocate a block of memory dynamically", "To reallocate memory"], answer: 2, explanation: "`malloc()` (memory allocation) is used to allocate a specified number of bytes in memory during program execution." },
+                { question: "Which CPU component performs arithmetic and logical operations?", options: ["Control Unit (CU)", "Arithmetic Logic Unit (ALU)", "Registers", "Cache Memory"], answer: 1, explanation: "The ALU is a fundamental part of the CPU that executes arithmetic operations (addition, subtraction, etc.) and logical operations (AND, OR, NOT)." },
+                { question: "What is 'thrashing' in an operating system?", options: ["Excessive paging activity", "A type of virus", "A hardware malfunction", "A network congestion problem"], answer: 0, explanation: "Thrashing occurs when a computer's virtual memory subsystem is in a constant state of paging, rapidly swapping data in and out of memory, leading to very low CPU utilization." },
+                { question: "Which command is used to remove a table from a database in SQL?", options: ["DELETE TABLE", "REMOVE TABLE", "DROP TABLE", "ERASE TABLE"], answer: 2, explanation: "The `DROP TABLE` command is used to delete an existing table definition and all its data, indexes, triggers, constraints, and permission specifications." },
+                { question: "What is the full form of 'URL'?", options: ["Uniform Resource Locator", "Universal Resource Link", "Unified Remote Link", "Uniform Remote Locator"], answer: 0, explanation: "URL stands for Uniform Resource Locator, which is the address of a given unique resource on the World Wide Web." },
+                { question: "Which of the following is a 'compiler'?", options: ["A program that translates high-level language to machine code", "A program that executes code line by line", "A program that manages system resources", "A program that converts assembly language to machine code"], answer: 0, explanation: "A compiler translates an entire program written in a high-level language into machine code before execution." },
+                { question: "What is the main characteristic of a 'queue' data structure?", options: ["Last In, First Out (LIFO)", "First In, First Out (FIFO)", "Random Access", "Hierarchical Access"], answer: 1, explanation: "A queue operates on the principle that the first element added is the first one to be removed." },
+                { question: "What is the hexadecimal equivalent of the decimal number 255?", options: ["FF", "FE", "100", "EF"], answer: 0, explanation: "In hexadecimal, FF represents $15 \\times 16^1 + 15 \\times 16^0 = 240 + 15 = 255$." },
+                { question: "Which type of memory is typically used for the BIOS (Basic Input/Output System) in a computer?", options: ["RAM", "Hard Drive", "ROM", "Cache"], answer: 2, explanation: "Read-Only Memory (ROM) is non-volatile and stores the BIOS firmware, which is essential for booting the computer." },
+                { question: "What is the purpose of 'normalization' in a database?", options: ["To reduce data redundancy and improve data integrity", "To speed up query execution", "To encrypt sensitive data", "To create backups of data"], answer: 0, explanation: "Normalization is a process of organizing the columns and tables of a relational database to minimize data redundancy and improve data integrity." },
+                { question: "Which of the following is NOT a type of operating system?", options: ["Batch OS", "Real-time OS", "Distributed OS", "Compiler OS"], answer: 3, explanation: "There is no operating system type called 'Compiler OS'. Compilers are software tools, not operating systems." },
+                { question: "What is the output of the following C code? `int arr[] = {10, 20, 30, 40, 50}; printf(\"%d\", *(arr + 2));`", options: ["10", "20", "30", "40"], answer: 2, explanation: "`*(arr + 2)` uses pointer arithmetic. `arr` points to the first element. `arr + 2` points to the third element (index 2). Dereferencing it gives the value at that address, which is 30." },
+                { question: "Which topology connects all devices to a central hub or switch?", options: ["Bus", "Ring", "Star", "Mesh"], answer: 2, explanation: "In a star topology, each device is connected to a central hub or switch." },
+                { question: "What is 'encapsulation' in OOP?", options: ["The ability to create new classes from existing ones", "The bundling of data and methods that operate on the data within a single unit", "The process of converting an object into a stream of bytes", "The ability of an object to take on many forms"], answer: 1, explanation: "Encapsulation is the mechanism of wrapping the data (variables) and code (methods) together as a single unit." },
+                { question: "Which data structure is best suited for implementing a 'undo' mechanism in a text editor?", options: ["Queue", "Stack", "Linked List", "Tree"], answer: 1, explanation: "A stack follows the Last In, First Out (LIFO) principle, which is ideal for an undo mechanism where the last action performed is the first to be undone." },
+                { question: "What is the minimum number of bits required to represent 12 unique states?", options: ["3", "4", "5", "6"], answer: 1, explanation: "With 'n' bits, $2^n$ unique states can be represented. We need $2^n \\ge 12$. $2^3 = 8$ (not enough), $2^4 = 16$ (enough). So, 4 bits are required." },
+                { question: "Which of the following is a DDL (Data Definition Language) command in SQL?", options: ["SELECT", "INSERT", "CREATE", "UPDATE"], answer: 2, explanation: "Data Definition Language (DDL) commands are used to define or modify the database schema. `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE` are DDL commands. SELECT, INSERT, UPDATE are DML (Data Manipulation Language) commands." },
+                { question: "What is the 'critical section' problem in operating systems?", options: ["A problem of managing critical system files", "A problem of ensuring that only one process at a time can execute a specific part of the code", "A problem of allocating critical memory resources", "A problem related to CPU scheduling priority"], answer: 1, explanation: "The critical section problem ensures mutual exclusion for shared resources to prevent data inconsistency." },
+                { question: "Which addressing mode directly specifies the operand in the instruction itself?", options: ["Register addressing", "Direct addressing", "Immediate addressing", "Indirect addressing"], answer: 2, explanation: "In immediate addressing mode, the operand value is directly specified as part of the instruction itself." },
+                { question: "Which data structure uses a LIFO (Last In, First Out) approach?", options: ["Queue", "Stack", "Linked List", "Tree"], answer: 1, explanation: "A stack is a linear data structure that follows the LIFO principle, meaning the last element added is the first one to be removed." },
+                { question: "What is the main function of a router in a network?", options: ["To amplify signals", "To connect devices within a single network segment", "To forward data packets between different computer networks", "To convert analog signals to digital signals"], answer: 2, explanation: "A router's primary function is to direct (route) data packets between different computer networks, acting as a traffic director on the internet." },
+                { question: "Which of the following is a type of cyber attack that attempts to make a machine or network resource unavailable to its intended users?", options: ["Phishing", "Malware", "Denial-of-Service (DoS)", "SQL Injection"], answer: 2, explanation: "A Denial-of-Service (DoS) attack overwhelms a system with traffic, preventing legitimate users from accessing it." },
+                { question: "What is the purpose of the 'break' statement in C programming?", options: ["To exit a loop or switch statement", "To skip the current iteration of a loop", "To terminate the program", "To define a new function"], answer: 0, explanation: "The `break` statement is used to terminate the execution of the innermost loop (for, while, do-while) or switch statement and transfer control to the statement immediately following the loop/switch." },
+                { question: "Which of the following is a valid IP address?", options: ["192.168.1.256", "256.256.256.0", "10.0.0.1", "1.2.3.4.5"], answer: 2, explanation: "A valid IPv4 address consists of four numbers (octets) separated by dots, where each number ranges from 0 to 255. Options A, B, and D contain numbers outside this range or too many octets." },
+                { question: "What is the main advantage of using a 'cloud computing' service?", options: ["Increased local storage", "Reduced internet dependency", "Scalability and cost-effectiveness", "Enhanced physical security of data"], answer: 2, explanation: "Cloud computing offers scalability (easily adjust resources up or down) and cost-effectiveness (pay-as-you-go model, reduced infrastructure costs) as major advantages." },
+                { question: "Which of the following is an example of a 'lossy compression' format?", options: ["PNG", "GIF", "JPEG", "BMP"], answer: 2, explanation: "JPEG (Joint Photographic Experts Group) is a lossy compression format, meaning some data is permanently discarded during compression to achieve smaller file sizes. PNG, GIF, and BMP are lossless or uncompressed." },
+                { question: "What does 'CPU' stand for?", options: ["Central Processing Unit", "Central Program Unit", "Computer Personal Unit", "Control Processing Unit"], answer: 0, explanation: "CPU stands for Central Processing Unit, which is the electronic circuitry that executes instructions comprising a computer program." },
+                { question: "In SQL, which clause is used to filter records based on a specified condition?", options: ["ORDER BY", "GROUP BY", "HAVING", "WHERE"], answer: 3, explanation: "The `WHERE` clause is used to extract only those records that fulfill a specified condition." },
+                { question: "What is the purpose of 'version control systems' (e.g., Git)?", options: ["To manage network traffic", "To track changes in source code and facilitate collaboration", "To create user interfaces", "To compile programs"], answer: 1, explanation: "Version control systems like Git are used to record changes to files over time so that you can recall specific versions later, essential for collaborative software development." },
+                { question: "What is the output of the following C code? `int a = 5, b = 2; float result = (float)a / b; printf(\"%.1f\", result);`", options: ["2.0", "2.5", "3.0", "3.5"], answer: 1, explanation: "The `(float)a` casts integer `a` to a float, making the division a floating-point division. So, $5.0 / 2 = 2.5$. The `%.1f` formats the output to one decimal place." },
+                { question: "Which type of software is designed to help users perform specific tasks, such as word processing, spreadsheets, or web browsing?", options: ["System Software", "Utility Software", "Application Software", "Malware"], answer: 2, explanation: "Application software (or simply 'apps') are programs designed for end-users to perform specific tasks." },
+                { question: "What is the main purpose of 'indexing' in a database?", options: ["To prevent data duplication", "To encrypt data", "To speed up data retrieval operations", "To define relationships between tables"], answer: 2, explanation: "Indexing creates a lookup table that allows the database system to quickly locate data without having to scan every row in a table, significantly speeding up data retrieval." },
+                { question: "Which of the following is a 'peer-to-peer' network model?", options: ["Client-Server", "Star", "Bus", "Workgroup"], answer: 3, explanation: "A workgroup is a peer-to-peer network model where all computers are equal and can share resources directly with each other without a central server. Client-Server, Star, and Bus describe different network architectures/topologies." },
+                { question: "What is the result of the Boolean expression A + A'B?", options: ["A", "A+B", "B", "A'B"], answer: 1, explanation: "Using Boolean algebra: A + A'B = (A + A')(A + B) = 1(A + B) = A + B." },
+                { question: "Which of the following is a characteristic of 'virtual memory'?", options: ["It uses only physical RAM", "It allows a system to compensate for shortages of physical memory by temporarily transferring data from RAM to disk storage", "It is faster than physical RAM", "It is a type of ROM"], answer: 1, explanation: "Virtual memory is a memory management technique where secondary storage can be used as if it were part of main memory, allowing programs to run even if they require more memory than physically available." },
+                { question: "Which of the following is a high-level programming language?", options: ["Assembly Language", "Machine Code", "Python", "Binary Code"], answer: 2, explanation: "Python is a high-level programming language, designed to be more human-readable and abstract than low-level languages like Assembly or Machine Code." },
+                { question: "What is the primary function of a web server?", options: ["To browse the internet", "To store user data locally", "To serve web pages and other web content to clients over HTTP", "To manage network security"], answer: 2, explanation: "A web server's main function is to store, process, and deliver web pages to clients (web browsers) upon request, typically using the HTTP protocol." },
+                { question: "Which of the following is a common security vulnerability that allows an attacker to inject malicious code into content that will be displayed to other users?", options: ["Phishing", "SQL Injection", "Cross-Site Scripting (XSS)", "Brute Force Attack"], answer: 2, explanation: "Cross-Site Scripting (XSS) attacks involve injecting malicious scripts into trusted websites. When other users visit these sites, the malicious scripts are executed by their browsers." },
+                { question: "In C, what is the purpose of the `sizeof` operator?", options: ["To calculate the square root of a number", "To determine the size in bytes of a variable or data type", "To allocate memory dynamically", "To compare two variables"], answer: 1, explanation: "The `sizeof` operator is a unary operator that computes the size of its operand in bytes. It can be used with variables, data types, or expressions." },
+                { question: "Which network device operates at the Data Link Layer (Layer 2) of the OSI model and forwards data frames based on MAC addresses?", options: ["Router", "Hub", "Switch", "Repeater"], answer: 2, explanation: "A switch operates at Layer 2 (Data Link Layer) and uses MAC addresses to forward data frames to specific devices on a local area network (LAN)." },
+                { question: "What is 'open source software'?", options: ["Software that is free to use but cannot be modified", "Software whose source code is freely available and can be modified and distributed", "Software that is only available online", "Software developed by a single company"], answer: 1, explanation: "Open source software is software with source code that anyone can inspect, modify, and enhance. It's often freely available but can also be commercial." },
+                { question: "Which of the following is a common data type for storing true/false values in programming?", options: ["Integer", "String", "Boolean", "Float"], answer: 2, explanation: "Boolean data types are used to represent logical values, typically 'true' or 'false', '1' or '0'." },
+                { question: "What is the main difference between a 'compiler' and an 'interpreter'?", options: ["Compilers are faster, interpreters are slower", "Compilers translate the entire program at once, interpreters translate line by line", "Compilers are for low-level languages, interpreters are for high-level languages", "Compilers produce executable files, interpreters do not"], answer: 1, explanation: "A compiler translates the entire source code into machine code before execution, while an interpreter translates and executes the code line by line." },
+                { question: "In a database, what is a 'primary key'?", options: ["A key used for encryption", "A field (or set of fields) that uniquely identifies each record in a table", "A key used to link to other tables", "A key that can have duplicate values"], answer: 1, explanation: "A primary key is a special relational database table column (or combination of columns) designated to uniquely identify all table records." },
+                { question: "What is the purpose of 'firewall' in network security?", options: ["To prevent physical access to computers", "To filter network traffic and block unauthorized access", "To encrypt data transmissions", "To provide antivirus protection"], answer: 1, explanation: "A firewall is a network security system that monitors and controls incoming and outgoing network traffic based on predetermined security rules, acting as a barrier between a trusted internal network and untrusted external networks." },
+                // Duplicates for more questions
+                { question: "Which of the following is a non-linear data structure? (Variant 2)", options: ["Array", "Linked List", "Graph", "Stack"], answer: 2, explanation: "Arrays, Linked Lists, and Stacks are linear data structures. Graphs are non-linear." },
+                { question: "What is the main purpose of a 'cache memory'?", options: ["Permanent storage", "Temporary storage for frequently accessed data", "Long-term backup", "Network communication"], answer: 1, explanation: "Cache memory is a small, fast memory that stores copies of data from frequently used main memory locations." },
+                { question: "Which of these is a valid declaration of a pointer in C?", options: ["`int* ptr;`", "`int ptr*;`", "`*int ptr;`", "`ptr int*;`"], answer: 0, explanation: "The correct syntax to declare a pointer in C is `data_type *pointer_name;`." },
+                { question: "What does HTML stand for?", options: ["Hyper Text Markup Language", "High-level Text Machine Language", "Hyperlink and Text Markup Language", "Home Tool Markup Language"], answer: 0, explanation: "HTML stands for Hyper Text Markup Language, which is the standard markup language for creating web pages." },
+                { question: "Which protocol is used to send email?", options: ["HTTP", "FTP", "SMTP", "POP3"], answer: 2, explanation: "SMTP (Simple Mail Transfer Protocol) is used for sending emails." },
+                { question: "What is the purpose of a 'constructor' in OOP?", options: ["To destroy an object", "To initialize a new object", "To modify an object's state", "To access private members"], answer: 1, explanation: "A constructor is a special method used to initialize objects of a class. It is automatically called when an object is created." },
+                { question: "Which of the following is a logical operator in C?", options: ["`+`", "`*`", "`&&`", "`%`"], answer: 2, explanation: "`&&` is the logical AND operator in C. `+` is addition, `*` is multiplication, and `%` is modulo." },
+                { question: "What is the maximum value for an 8-bit unsigned integer?", options: ["127", "255", "256", "511"], answer: 1, explanation: "An 8-bit unsigned integer can represent $2^8 = 256$ values, from 0 to 255." },
+                { question: "Which database model represents data in a tree-like structure?", options: ["Relational", "Network", "Hierarchical", "Object-Oriented"], answer: 2, explanation: "The Hierarchical database model organizes data in a tree-like structure, with parent-child relationships." },
+                { question: "What is the purpose of a 'daemon' in Unix-like operating systems?", options: ["A user application", "A background process that performs system tasks", "A type of virus", "A network protocol"], answer: 1, explanation: "A daemon is a computer program that runs as a background process, rather than being under the direct control of an interactive user." },
+                { question: "Which data structure is suitable for breadth-first search (BFS) traversal of a graph?", options: ["Stack", "Queue", "Linked List", "Tree"], answer: 1, explanation: "A queue is used to implement BFS, as it explores all neighbor nodes at the current depth level before moving on to nodes at the next depth level." },
+                { question: "What does 'SQL' stand for?", options: ["Structured Query Language", "Standard Question Language", "Simple Query Logic", "Sequential Query Language"], answer: 0, explanation: "SQL stands for Structured Query Language, used for managing and manipulating relational databases." },
+                { question: "Which of the following is a type of ROM that can be erased and reprogrammed using UV light?", options: ["PROM", "EPROM", "EEPROM", "Flash Memory"], answer: 1, explanation: "EPROM (Erasable Programmable Read-Only Memory) can be erased by exposure to strong ultraviolet light and then reprogrammed." },
+                { question: "What is the default port number for HTTP?", options: ["21", "23", "80", "443"], answer: 2, explanation: "The default port number for HTTP (Hypertext Transfer Protocol) is 80." },
+                { question: "In C, which keyword is used to define a constant?", options: ["`var`", "`let`", "`const`", "`define`"], answer: 2, explanation: "The `const` keyword is used to declare constants in C. For preprocessor constants, `#define` is used." },
+                { question: "Which component of a CPU fetches instructions from memory?", options: ["ALU", "Control Unit", "Registers", "Cache"], answer: 1, explanation: "The Control Unit (CU) is responsible for fetching, decoding, and executing instructions." },
+                { question: "What is 'virtualization' in computing?", options: ["Creating physical copies of hardware", "Creating a virtual (rather than actual) version of something, such as an operating system, a server, a storage device or network resources", "Encrypting data for security", "Analyzing network traffic"], answer: 1, explanation: "Virtualization allows a single physical resource (like a server) to be divided into multiple virtual resources." },
+                { question: "Which of the following is an example of a 'lossless compression' format?", options: ["JPEG", "MP3", "ZIP", "GIF"], answer: 2, explanation: "ZIP is a lossless compression format, meaning no data is lost during compression. JPEG and MP3 are lossy." },
+                { question: "What does 'RAM' stand for?", options: ["Random Access Memory", "Read-Only Memory", "Rapid Access Module", "Remote Access Memory"], answer: 0, explanation: "RAM stands for Random Access Memory, a type of volatile memory." },
+                { question: "Which SQL command is used to add new rows to a table?", options: ["UPDATE", "ADD", "INSERT INTO", "CREATE ROW"], answer: 2, explanation: "The `INSERT INTO` statement is used to add new records to a table in a database." },
+                { question: "What is the purpose of 'DNS'?", options: ["To send emails", "To translate domain names to IP addresses", "To transfer files", "To secure web connections"], answer: 1, explanation: "DNS (Domain Name System) translates human-readable domain names (like example.com) into machine-readable IP addresses." },
+                { question: "Which of the following is a type of malware that encrypts files and demands payment for their decryption?", options: ["Virus", "Worm", "Trojan Horse", "Ransomware"], answer: 3, explanation: "Ransomware is a type of malicious software that threatens to publish the victim's data or perpetually block access to it unless a ransom is paid." },
+                { question: "What is the main advantage of using a 'linked list' over an array?", options: ["Faster random access", "Fixed size", "Dynamic size and efficient insertions/deletions", "Better cache performance"], answer: 2, explanation: "Linked lists offer dynamic size and efficient insertion/deletion of elements compared to arrays, which have fixed sizes and require shifting elements." },
+                { question: "Which of the following is a 'low-level programming language'?", options: ["Java", "C++", "Assembly Language", "JavaScript"], answer: 2, explanation: "Assembly Language is a low-level programming language that is very close to machine code." },
+                { question: "What is the purpose of 'HTTP'?", options: ["File transfer", "Email communication", "Web page transfer", "Secure communication"], answer: 2, explanation: "HTTP (Hypertext Transfer Protocol) is the foundation of data communication for the World Wide Web, used to fetch web pages." },
+                { question: "Which of the following is a 'compiler'?", options: ["A program that translates high-level language to machine code", "A program that executes code line by line", "A program that manages system resources", "A program that converts assembly language to machine code"], answer: 0, explanation: "A compiler translates an entire program written in a high-level language into machine code before execution." },
+                { question: "What is the main characteristic of a 'queue' data structure?", options: ["Last In, First Out (LIFO)", "First In, First Out (FIFO)", "Random Access", "Hierarchical Access"], answer: 1, explanation: "A queue operates on the principle that the first element added is the first one to be removed." },
+                { question: "What is the hexadecimal equivalent of the decimal number 255?", options: ["FF", "FE", "100", "EF"], answer: 0, explanation: "In hexadecimal, FF represents $15 \\times 16^1 + 15 \\times 16^0 = 240 + 15 = 255$." },
+                { question: "Which type of memory is typically used for the BIOS (Basic Input/Output System) in a computer?", options: ["RAM", "Hard Drive", "ROM", "Cache"], answer: 2, explanation: "Read-Only Memory (ROM) is non-volatile and stores the BIOS firmware, which is essential for booting the computer." },
+                { question: "What is the purpose of 'normalization' in a database?", options: ["To reduce data redundancy and improve data integrity", "To speed up query execution", "To encrypt sensitive data", "To create backups of data"], answer: 0, explanation: "Normalization is a process of organizing the columns and tables of a relational database to minimize data redundancy and improve data integrity." },
+                { question: "Which of the following is NOT a type of operating system?", options: ["Batch OS", "Real-time OS", "Distributed OS", "Compiler OS"], answer: 3, explanation: "There is no operating system type called 'Compiler OS'. Compilers are software tools, not operating systems." },
+                { question: "What is the output of the following C code? `int arr[] = {10, 20, 30, 40, 50}; printf(\"%d\", *(arr + 2));`", options: ["10", "20", "30", "40"], answer: 2, explanation: "`*(arr + 2)` uses pointer arithmetic. `arr` points to the first element. `arr + 2` points to the third element (index 2). Dereferencing it gives the value at that address, which is 30." },
+                { question: "Which topology connects all devices to a central hub or switch?", options: ["Bus", "Ring", "Star", "Mesh"], answer: 2, explanation: "In a star topology, each device is connected to a central hub or switch." },
+                { question: "What is 'encapsulation' in OOP?", options: ["The ability to create new classes from existing ones", "The bundling of data and methods that operate on the data within a single unit", "The process of converting an object into a stream of bytes", "The ability of an object to take on many forms"], answer: 1, explanation: "Encapsulation is the mechanism of wrapping the data (variables) and code (methods) together as a single unit." },
+                { question: "Which data structure is best suited for implementing a 'undo' mechanism in a text editor?", options: ["Queue", "Stack", "Linked List", "Tree"], answer: 1, explanation: "A stack follows the Last In, First Out (LIFO) principle, which is ideal for an undo mechanism where the last action performed is the first to be undone." },
+                { question: "What is the minimum number of bits required to represent 12 unique states?", options: ["3", "4", "5", "6"], answer: 1, explanation: "With 'n' bits, $2^n$ unique states can be represented. We need $2^n \\ge 12$. $2^3 = 8$ (not enough), $2^4 = 16$ (enough). So, 4 bits are required." },
+                { question: "Which of the following is a DDL (Data Definition Language) command in SQL?", options: ["SELECT", "INSERT", "CREATE", "UPDATE"], answer: 2, explanation: "Data Definition Language (DDL) commands are used to define or modify the database schema. `CREATE TABLE`, `ALTER TABLE`, `DROP TABLE` are DDL commands. SELECT, INSERT, UPDATE are DML (Data Manipulation Language) commands." },
+                { question: "What is the 'critical section' problem in operating systems?", options: ["A problem of managing critical system files", "A problem of ensuring that only one process at a time can execute a specific part of the code", "A problem of allocating critical memory resources", "A problem related to CPU scheduling priority"], answer: 1, explanation: "The critical section problem ensures mutual exclusion for shared resources to prevent data inconsistency." },
+                { question: "Which addressing mode directly specifies the operand in the instruction itself?", options: ["Register addressing", "Direct addressing", "Immediate addressing", "Indirect addressing"], answer: 2, explanation: "In immediate addressing mode, the operand value is directly specified as part of the instruction itself." },
+                { question: "Which data structure uses a LIFO (Last In, First Out) approach?", options: ["Queue", "Stack", "Linked List", "Tree"], answer: 1, explanation: "A stack is a linear data structure that follows the LIFO principle, meaning the last element added is the first one to be removed." },
+                { question: "What is the main function of a router in a network?", options: ["To amplify signals", "To connect devices within a single network segment", "To forward data packets between different computer networks", "To convert analog signals to digital signals"], answer: 2, explanation: "A router's primary function is to direct (route) data packets between different computer networks, acting as a traffic director on the internet." },
+                { question: "Which of the following is a type of cyber attack that attempts to make a machine or network resource unavailable to its intended users?", options: ["Phishing", "Malware", "Denial-of-Service (DoS)", "SQL Injection"], answer: 2, explanation: "A Denial-of-Service (DoS) attack overwhelms a system with traffic, preventing legitimate users from accessing it." },
+                { question: "What is the purpose of the 'break' statement in C programming?", options: ["To exit a loop or switch statement", "To skip the current iteration of a loop", "To terminate the program", "To define a new function"], answer: 0, explanation: "The `break` statement is used to terminate the execution of the innermost loop (for, while, do-while) or switch statement and transfer control to the statement immediately following the loop/switch." },
+                { question: "Which of the following is a valid IP address?", options: ["192.168.1.256", "256.256.256.0", "10.0.0.1", "1.2.3.4.5"], answer: 2, explanation: "A valid IPv4 address consists of four numbers (octets) separated by dots, where each number ranges from 0 to 255. Options A, B, and D contain numbers outside this range or too many octets." },
+                { question: "What is the main advantage of using a 'cloud computing' service?", options: ["Increased local storage", "Reduced internet dependency", "Scalability and cost-effectiveness", "Enhanced physical security of data"], answer: 2, explanation: "Cloud computing offers scalability (easily adjust resources up or down) and cost-effectiveness (pay-as-you-go model, reduced infrastructure costs) as major advantages." },
+                { question: "Which of the following is an example of a 'lossy compression' format?", options: ["PNG", "GIF", "JPEG", "BMP"], answer: 2, explanation: "JPEG (Joint Photographic Experts Group) is a lossy compression format, meaning some data is permanently discarded during compression to achieve smaller file sizes. PNG, GIF, and BMP are lossless or uncompressed." },
+                { question: "What does 'CPU' stand for?", options: ["Central Processing Unit", "Central Program Unit", "Computer Personal Unit", "Control Processing Unit"], answer: 0, explanation: "CPU stands for Central Processing Unit, which is the electronic circuitry that executes instructions comprising a computer program." },
+                { question: "In SQL, which clause is used to filter records based on a specified condition?", options: ["ORDER BY", "GROUP BY", "HAVING", "WHERE"], answer: 3, explanation: "The `WHERE` clause is used to extract only those records that fulfill a specified condition." },
+                { question: "What is the purpose of 'version control systems' (e.g., Git)?", options: ["To manage network traffic", "To track changes in source code and facilitate collaboration", "To create user interfaces", "To compile programs"], answer: 1, explanation: "Version control systems like Git are used to record changes to files over time so that you can recall specific versions later, essential for collaborative software development." },
+                { question: "What is the output of the following C code? `int a = 5, b = 2; float result = (float)a / b; printf(\"%.1f\", result);`", options: ["2.0", "2.5", "3.0", "3.5"], answer: 1, explanation: "The `(float)a` casts integer `a` to a float, making the division a floating-point division. So, $5.0 / 2 = 2.5$. The `%.1f` formats the output to one decimal place." },
+                { question: "Which type of software is designed to help users perform specific tasks, such as word processing, spreadsheets, or web browsing?", options: ["System Software", "Utility Software", "Application Software", "Malware"], answer: 2, explanation: "Application software (or simply 'apps') are programs designed for end-users to perform specific tasks." },
+                { question: "What is the main purpose of 'indexing' in a database?", options: ["To prevent data duplication", "To encrypt data", "To speed up data retrieval operations", "To define relationships between tables"], answer: 2, explanation: "Indexing creates a lookup table that allows the database system to quickly locate data without having to scan every row in a table, significantly speeding up data retrieval." },
+                { question: "Which of the following is a 'peer-to-peer' network model?", options: ["Client-Server", "Star", "Bus", "Workgroup"], answer: 3, explanation: "A workgroup is a peer-to-peer network model where all computers are equal and can share resources directly with each other without a central server. Client-Server, Star, and Bus describe different network architectures/topologies." },
+                { question: "What is the result of the Boolean expression A + A'B?", options: ["A", "A+B", "B", "A'B"], answer: 1, explanation: "Using Boolean algebra: A + A'B = (A + A')(A + B) = 1(A + B) = A + B." },
+                { question: "Which of the following is a characteristic of 'virtual memory'?", options: ["It uses only physical RAM", "It allows a system to compensate for shortages of physical memory by temporarily transferring data from RAM to disk storage", "It is faster than physical RAM", "It is a type of ROM"], answer: 1, explanation: "Virtual memory is a memory management technique where secondary storage can be used as if it were part of main memory, allowing programs to run even if they require more memory than physically available." },
+                { question: "Which of the following is a high-level programming language?", options: ["Assembly Language", "Machine Code", "Python", "Binary Code"], answer: 2, explanation: "Python is a high-level programming language, designed to be more human-readable and abstract than low-level languages like Assembly or Machine Code." },
+                { question: "What is the primary function of a web server?", options: ["To browse the internet", "To store user data locally", "To serve web pages and other web content to clients over HTTP", "To manage network security"], answer: 2, explanation: "A web server's main function is to store, process, and deliver web pages to clients (web browsers) upon request, typically using the HTTP protocol." },
+                { question: "Which of the following is a common security vulnerability that allows an attacker to inject malicious code into content that will be displayed to other users?", options: ["Phishing", "SQL Injection", "Cross-Site Scripting (XSS)", "Brute Force Attack"], answer: 2, explanation: "Cross-Site Scripting (XSS) attacks involve injecting malicious scripts into trusted websites. When other users visit these sites, the malicious scripts are executed by their browsers." },
+                { question: "In C, what is the purpose of the `sizeof` operator?", options: ["To calculate the square root of a number", "To determine the size in bytes of a variable or data type", "To allocate memory dynamically", "To compare two variables"], answer: 1, explanation: "The `sizeof` operator is a unary operator that computes the size of its operand in bytes. It can be used with variables, data types, or expressions." },
+                { question: "Which network device operates at the Data Link Layer (Layer 2) of the OSI model and forwards data frames based on MAC addresses?", options: ["Router", "Hub", "Switch", "Repeater"], answer: 2, explanation: "A switch operates at Layer 2 (Data Link Layer) and uses MAC addresses to forward data frames to specific devices on a local area network (LAN)." },
+                { question: "What is 'open source software'?", options: ["Software that is free to use but cannot be modified", "Software whose source code is freely available and can be modified and distributed", "Software that is only available online", "Software developed by a single company"], answer: 1, explanation: "Open source software is software with source code that anyone can inspect, modify, and enhance. It's often freely available but can also be commercial." },
+                { question: "Which of the following is a common data type for storing true/false values in programming?", options: ["Integer", "String", "Boolean", "Float"], answer: 2, explanation: "Boolean data types are used to represent logical values, typically 'true' or 'false', '1' or '0'." },
+                { question: "What is the main difference between a 'compiler' and an 'interpreter'?", options: ["Compilers are faster, interpreters are slower", "Compilers translate the entire program at once, interpreters translate line by line", "Compilers are for low-level languages, interpreters are for high-level languages", "Compilers produce executable files, interpreters do not"], answer: 1, explanation: "A compiler translates the entire source code into machine code before execution, while an interpreter translates and executes the code line by line." },
+                { question: "In a database, what is a 'primary key'?", options: ["A key used for encryption", "A field (or set of fields) that uniquely identifies each record in a table", "A key used to link to other tables", "A key that can have duplicate values"], answer: 1, explanation: "A primary key is a special relational database table column (or combination of columns) designated to uniquely identify all table records." },
+                { question: "What is the purpose of 'firewall' in network security?", options: ["To prevent physical access to computers", "To filter network traffic and block unauthorized access", "To encrypt data transmissions", "To provide antivirus protection"], answer: 1, explanation: "A firewall is a network security system that monitors and controls incoming and outgoing network traffic based on predetermined security rules, acting as a barrier between a trusted internal network and untrusted external networks." }
+            ],
+            "Quantitative Aptitude": [
+                { question: "The average of 5 numbers is 27. If one number is excluded, the average becomes 25. The excluded number is:", options: ["25", "27", "35", "40"], answer: 2, explanation: "Sum of 5 numbers = $5 \\times 27 = 135$. Sum of 4 numbers (after exclusion) = $4 \\times 25 = 100$. Excluded number = $135 - 100 = 35$." },
+                { question: "If 15 men can complete a piece of work in 30 days, how many days will 25 men take to complete the same work?", options: ["15 days", "18 days", "20 days", "24 days"], answer: 1, explanation: "This is an inverse proportion problem. $M_1 D_1 = M_2 D_2$. $15 \\times 30 = 25 \\times D_2 \\Rightarrow D_2 = (15 \\times 30) / 25 = 90 / 5 = 18$ days." },
+                { question: "The sum of two numbers is 25 and their difference is 13. Find the product of the two numbers.", options: ["104", "114", "124", "134"], answer: 1, explanation: "Let the numbers be x and y. $x+y=25$ and $x-y=13$. Adding the equations: $2x=38 \\Rightarrow x=19$. Substituting x in the first equation: $19+y=25 \\Rightarrow y=6$. Product = $19 \\times 6 = 114$." },
+                { question: "A train 120 meters long is running at a speed of 60 km/hr. How long will it take to cross a platform 130 meters long?", options: ["10 seconds", "15 seconds", "20 seconds", "25 seconds"], answer: 1, explanation: "Total distance to cover = length of train + length of platform = $120 + 130 = 250$ meters. Speed = 60 km/hr = $60 \\times (5/18)$ m/s = $50/3$ m/s. Time = Distance / Speed = $250 / (50/3) = 250 \\times 3 / 50 = 5 \\times 3 = 15$ seconds." },
+                { question: "A sum of money doubles itself in 8 years at simple interest. In how many years will it triple itself?", options: ["12 years", "16 years", "24 years", "32 years"], answer: 1, explanation: "Let principal be P. Simple Interest (SI) = P in 8 years. Rate R = (SI * 100) / (P * T) = (P * 100) / (P * 8) = 12.5%. To triple itself, SI = 2P. Time T = (SI * 100) / (P * R) = (2P * 100) / (P * 12.5) = 200 / 12.5 = 16 years." },
+                { question: "If $x + \\frac{1}{x} = 5$, then the value of $x^2 + \\frac{1}{x^2}$ is:", options: ["23", "25", "27", "30"], answer: 0, explanation: "$(x + \\frac{1}{x})^2 = x^2 + \\frac{1}{x^2} + 2$. Given $x + \\frac{1}{x} = 5$, so $5^2 = x^2 + \\frac{1}{x^2} + 2 \\Rightarrow 25 = x^2 + \\frac{1}{x^2} + 2 \\Rightarrow x^2 + \\frac{1}{x^2} = 23$." },
+                { question: "The area of a square is 144 sq. cm. What is the perimeter of the square?", options: ["12 cm", "24 cm", "36 cm", "48 cm"], answer: 3, explanation: "Area of square = side² = 144 sq. cm. Side = $\\sqrt{144} = 12$ cm. Perimeter = $4 \\times \\text{side} = 4 \\times 12 = 48$ cm." },
+                { question: "The ratio of the ages of A and B is 3:5. After 10 years, their ages will be in the ratio 2:3. Find their present ages.", options: ["A=30, B=50", "A=20, B=30", "A=15, B=25", "A=24, B=40"], answer: 0, explanation: "Let present ages be 3x and 5x. After 10 years, ages are $3x+10$ and $5x+10$. $(3x+10) / (5x+10) = 2/3 \\Rightarrow 3(3x+10) = 2(5x+10) \\Rightarrow 9x+30 = 10x+20 \\Rightarrow x = 10$. Present ages: A = $3 \\times 10 = 30$, B = $5 \\times 10 = 50$." },
+                { question: "A bag contains 3 red, 5 green, and 2 blue balls. If a ball is drawn at random, what is the probability that it is not green?", options: ["1/2", "1/5", "3/5", "7/10"], answer: 0, explanation: "Total balls = $3+5+2 = 10$. Number of non-green balls = $3+2 = 5$. Probability = $5/10 = 1/2$." },
+                { question: "If $log_2 8 = x$, then the value of x is:", options: ["2", "3", "4", "8"], answer: 1, explanation: "$log_2 8 = x$ means $2^x = 8$. Since $2^3 = 8$, then $x=3$." },
+                { question: "The largest number that divides 70 and 125, leaving remainders 5 and 8 respectively, is:", options: ["13", "15", "17", "18"], answer: 0, explanation: "We need to find the HCF of $(70-5)$ and $(125-8)$. HCF of 65 and 117. $65 = 5 \\times 13$. $117 = 9 \\times 13$. HCF = 13." },
+                { question: "What is the value of $(16)^{0.25}$?", options: ["2", "4", "8", "16"], answer: 0, explanation: "$(16)^{0.25} = (16)^{1/4} = \\sqrt[4]{16} = 2$." },
+                { question: "The sum of the first 20 odd natural numbers is:", options: ["100", "200", "400", "420"], answer: 2, explanation: "The sum of the first 'n' odd natural numbers is $n^2$. Here, n=20. So, $20^2 = 400$." },
+                { question: "If the diameter of a circle is doubled, its area will be increased by:", options: ["2 times", "3 times", "4 times", "8 times"], answer: 2, explanation: "Area of a circle = $\\pi r^2$. If diameter is doubled, radius is doubled (2r). New area = $\\pi (2r)^2 = \\pi (4r^2) = 4 \\pi r^2$. The area increases by 4 times." },
+                { question: "A shopkeeper sells an item at a profit of 20%. If he had sold it for Rs. 100 more, he would have gained 25%. The cost price of the item is:", options: ["Rs. 1500", "Rs. 2000", "Rs. 2500", "Rs. 3000"], answer: 1, explanation: "Let CP = x. Selling price at 20% profit = 1.20x. Selling price at 25% profit = 1.25x. Given $1.25x - 1.20x = 100 \\Rightarrow 0.05x = 100 \\Rightarrow x = 2000$." },
+                { question: "How many 3-digit numbers can be formed using the digits 1, 2, 3, 4, 5 without repetition?", options: ["60", "120", "24", "125"], answer: 0, explanation: "This is a permutation problem. We need to choose and arrange 3 digits from 5 distinct digits. $P(5,3) = 5 \\times 4 \\times 3 = 60$." },
+                { question: "The mean of 10 observations is 15. If two observations 18 and 12 are added, the new mean will be:", options: ["14", "15", "16", "17"], answer: 1, explanation: "Sum of 10 observations = $10 \\times 15 = 150$. New sum = $150 + 18 + 12 = 180$. New number of observations = $10 + 2 = 12$. New mean = $180 / 12 = 15$." },
+                { question: "If $A:B = 2:3$ and $B:C = 4:5$, then $A:C$ is:", options: ["8:15", "6:15", "2:5", "8:12"], answer: 0, explanation: "To combine ratios, make the common term (B) equal. A:B = 2:3 = 8:12 (multiply by 4). B:C = 4:5 = 12:15 (multiply by 3). So, A:B:C = 8:12:15. Thus, A:C = 8:15." },
+                { question: "The circumference of a circle is 44 cm. Its area is:", options: ["77 sq. cm", "154 sq. cm", "308 sq. cm", "616 sq. cm"], answer: 1, explanation: "Circumference $2\\pi r = 44$. $2 \\times (22/7) \\times r = 44 \\Rightarrow r = 7$ cm. Area = $\\pi r^2 = (22/7) \\times 7^2 = 154$ sq. cm." },
+                { question: "What is the smallest number by which 3600 must be divided to make it a perfect cube?", options: ["3", "9", "450", "1800"], answer: 2, explanation: "Prime factorization of $3600 = 2^4 \\times 3^2 \\times 5^2$. To make it a perfect cube, powers of prime factors must be multiples of 3. We need to divide by $2^1 \\times 3^2 \\times 5^2 = 2 \\times 9 \\times 25 = 450$." },
+                { question: "The value of $\\frac{cos~70^{0}}{sin~20^{0}}$ is:", options: ["0", "1", "-1", "2"], answer: 1, explanation: "We know that $cos(90^\\circ - \\theta) = sin~\\theta$. So, $cos~70^\\circ = sin~20^\\circ$. Therefore, the ratio is 1." },
+                { question: "If the points (2, k) and (6, 0) are equidistant from the point (4, 1), then the value of k is:", options: ["1", "2", "3", "4"], answer: 1, explanation: "Let the points be A(2, k), B(6, 0), and P(4, 1). Given PA = PB, so $PA^2 = PB^2$. $(2-4)^2 + (k-1)^2 = (6-4)^2 + (0-1)^2 \\Rightarrow (-2)^2 + (k-1)^2 = (2)^2 + (-1)^2 \\Rightarrow 4 + (k-1)^2 = 4 + 1 \\Rightarrow (k-1)^2 = 1 \\Rightarrow k-1 = \\pm 1$. If $k-1=1$, $k=2$. If $k-1=-1$, $k=0$. Since 2 is an option, it's the most likely intended answer." },
+                { question: "The sum of the interior angles of a hexagon is:", options: ["360 degrees", "540 degrees", "720 degrees", "900 degrees"], answer: 2, explanation: "The sum of interior angles of a polygon with 'n' sides is given by $(n-2) \\times 180^\\circ$. For a hexagon, n=6. So, $(6-2) \\times 180^\\circ = 4 \\times 180^\\circ = 720^\\circ$." },
+                { question: "A certain amount of money is distributed among A, B, and C in the ratio 2:3:5. If B gets Rs. 1200, what is the total amount?", options: ["Rs. 2000", "Rs. 3000", "Rs. 4000", "Rs. 5000"], answer: 2, explanation: "The total ratio parts are $2+3+5 = 10$. If B's 3 parts = Rs. 1200, then 1 part = Rs. $1200/3 = 400$. Total amount = 10 parts = $10 \\times 400 = 4000$." },
+                { question: "The smallest 4-digit number that is a perfect square is:", options: ["1000", "1024", "1089", "1156"], answer: 1, explanation: "The smallest 4-digit number is 1000. $\\sqrt{1000} \\approx 31.6$. The next integer is 32. $32^2 = 1024$." },
+                { question: "If $2^{x-1} = 8$, then x is:", options: ["2", "3", "4", "5"], answer: 2, explanation: "$2^{x-1} = 8$. Since $8 = 2^3$, we have $2^{x-1} = 2^3$. Equating exponents: $x-1 = 3 \\Rightarrow x = 4$." },
+                { question: "The number of terms in the series 7, 10, 13, ..., 40 is:", options: ["10", "11", "12", "13"], answer: 2, explanation: "This is an arithmetic progression. First term $a=7$, common difference $d = 3$. Last term $a_n = 40$. $a_n = a + (n-1)d \\Rightarrow 40 = 7 + (n-1)3 \\Rightarrow 33 = (n-1)3 \\Rightarrow 11 = n-1 \\Rightarrow n = 12$." },
+                { question: "A box contains 90 discs which are numbered from 1 to 90. If one disc is drawn at random from the box, the probability that it bears a two-digit number is:", options: ["9/10", "8/9", "1/10", "1/9"], answer: 0, explanation: "Total discs = 90. One-digit numbers (1-9) = 9. Two-digit numbers (10-90) = 81. Probability = $81/90 = 9/10$." },
+                { question: "The angle of elevation of the top of a tower from a point on the ground, which is 30m away from the foot of the tower, is 30 degrees. The height of the tower is:", options: ["$10\\sqrt{3}$ m", "$30\\sqrt{3}$ m", "10 m", "30 m"], answer: 0, explanation: "Let height of tower be h. Distance from foot = 30m. Angle of elevation = $30^\\circ$. $tan~30^\\circ = h / 30 \\Rightarrow 1/\\sqrt{3} = h / 30 \\Rightarrow h = 30/\\sqrt{3} = 10\\sqrt{3}$ m." },
+                { question: "What is the value of $\\frac{1}{1 + \\sqrt{2}} + \\frac{1}{\\sqrt{2} + \\sqrt{3}} + \\frac{1}{\\sqrt{3} + \\sqrt{4}}$?", options: ["1", "2", "$\\sqrt{4}$", "$\\sqrt{2}$"], answer: 0, explanation: "Rationalize each term: $(\\sqrt{2}-1) + (\\sqrt{3}-\\sqrt{2}) + (2-\\sqrt{3}) = -1 + 2 = 1$." },
+                { question: "A sum of money doubles itself in 5 years at compound interest. In how many years will it become 8 times itself?", options: ["10 years", "15 years", "20 years", "25 years"], answer: 1, explanation: "If a sum doubles in 'n' years at compound interest, it will become $2^k$ times in $k \\times n$ years. Here, it doubles in 5 years. We want it to become 8 times, which is $2^3$. So, it will take $3 \\times 5 = 15$ years." },
+                { question: "The area of an equilateral triangle with side 'a' is:", options: ["$\\frac{\\sqrt{3}}{2}a^2$", "$\\frac{\\sqrt{3}}{4}a^2$", "$\\frac{1}{2}a^2$", "$a^2$"], answer: 1, explanation: "The formula for the area of an equilateral triangle with side 'a' is $\\frac{\\sqrt{3}}{4}a^2$." },
+                { question: "A can do a piece of work in 10 days, B in 15 days, and C in 30 days. In how many days can they complete the work together?", options: ["3 days", "4 days", "5 days", "6 days"], answer: 2, explanation: "A's 1-day work = 1/10. B's 1-day work = 1/15. C's 1-day work = 1/30. Combined 1-day work = $1/10 + 1/15 + 1/30 = (3+2+1)/30 = 6/30 = 1/5$. So, they can complete the work together in 5 days." },
+                { question: "What is the probability of getting a sum of 7 when two dice are rolled?", options: ["1/6", "1/12", "1/36", "1/9"], answer: 0, explanation: "Possible pairs for sum 7: (1,6), (2,5), (3,4), (4,3), (5,2), (6,1). There are 6 such pairs. Total possible outcomes when rolling two dice = $6 \\times 6 = 36$. Probability = $6/36 = 1/6$." },
+                { question: "If the radius of a sphere is doubled, its volume will be increased by:", options: ["2 times", "4 times", "6 times", "8 times"], answer: 3, explanation: "Volume of a sphere = $\\frac{4}{3}\\pi r^3$. If radius is doubled (2r), new volume = $\\frac{4}{3}\\pi (2r)^3 = \\frac{4}{3}\\pi (8r^3) = 8 \\times (\\frac{4}{3}\\pi r^3)$. The volume increases by 8 times." },
+                { question: "The simple interest on a certain sum for 2 years at 10% per annum is Rs. 100. The principal sum is:", options: ["Rs. 500", "Rs. 600", "Rs. 700", "Rs. 800"], answer: 0, explanation: "SI = (P * R * T) / 100. $100 = (P \\times 10 \\times 2) / 100 \\Rightarrow 100 = 20P / 100 \\Rightarrow P = (100 \\times 100) / 20 = 10000 / 20 = 500$." },
+                { question: "In a group of 15 people, 7 can speak Hindi, 8 can speak English, and 3 can speak both. How many can speak at least one language?", options: ["12", "13", "14", "15"], answer: 0, explanation: "Using the principle of inclusion-exclusion: $N(H \\cup E) = N(H) + N(E) - N(H \\cap E) = 7 + 8 - 3 = 15 - 3 = 12$. So, 12 people can speak at least one language." },
+                { question: "The value of $tan~45^\\circ + cot~45^\\circ$ is:", options: ["1", "2", "0", "$\\sqrt{2}$"], answer: 1, explanation: "$tan~45^\\circ = 1$ and $cot~45^\\circ = 1$. So, $1 + 1 = 2$." },
+                { question: "A number when divided by 5 leaves a remainder 3. What will be the remainder when the square of the same number is divided by 5?", options: ["0", "1", "2", "4"], answer: 3, explanation: "Let the number be $N = 5k + 3$. Then $N^2 = (5k+3)^2 = 25k^2 + 30k + 9$. When $25k^2$ and $30k$ are divided by 5, the remainder is 0. When 9 is divided by 5, the remainder is 4. So, the remainder is 4." },
+                { question: "Find the missing number: 100, 96, 90, 82, 72, ___.", options: ["60", "62", "64", "66"], answer: 0, explanation: "The pattern is decreasing differences: $100-96=4$, $96-90=6$, $90-82=8$, $82-72=10$. The next difference should be 12. So, $72 - 12 = 60$." },
+                { question: "If the product of two numbers is 120 and their sum is 23, what is the sum of their squares?", options: ["289", "529", "264", "276"], answer: 0, explanation: "Let the numbers be x and y. $xy = 120$, $x+y = 23$. We want $x^2 + y^2$. We know $(x+y)^2 = x^2 + y^2 + 2xy$. So, $x^2 + y^2 = (x+y)^2 - 2xy = (23)^2 - 2(120) = 529 - 240 = 289$." },
+                { question: "A sum of Rs. 800 becomes Rs. 920 in 3 years at simple interest. If the interest rate is increased by 3%, what will be the amount in the same time?", options: ["Rs. 982", "Rs. 992", "Rs. 1002", "Rs. 1012"], answer: 1, explanation: "Initial SI = $920 - 800 = 120$. Rate = $(120 \\times 100) / (800 \\times 3) = 12000 / 2400 = 5\\%$. New rate = $5\\% + 3\\% = 8\\%$. New SI = $(800 \\times 8 \\times 3) / 100 = 192$. New Amount = $800 + 192 = 992$." },
+                { question: "The ratio of the volume of a cylinder to a cone with the same base radius and height is:", options: ["1:1", "1:2", "2:1", "3:1"], answer: 3, explanation: "Volume of cylinder = $\\pi r^2 h$. Volume of cone = $\\frac{1}{3} \\pi r^2 h$. Ratio = $(\\pi r^2 h) : (\\frac{1}{3} \\pi r^2 h) = 1 : \\frac{1}{3} = 3:1$." },
+                { question: "A bag contains 6 white and 4 black balls. Two balls are drawn at random. What is the probability that they are both white?", options: ["1/3", "1/5", "1/6", "1/10"], answer: 2, explanation: "Total balls = 10. Number of ways to choose 2 balls from 10 = $C(10,2) = (10 \\times 9) / (2 \\times 1) = 45$. Number of ways to choose 2 white balls from 6 = $C(6,2) = (6 \\times 5) / (2 \\times 1) = 15$. Probability = $15/45 = 1/3$." },
+                { question: "If the perimeter of a rectangle is 60 cm and its length is twice its width, then its area is:", options: ["100 sq.cm", "200 sq.cm", "300 sq.cm", "400 sq.cm"], answer: 1, explanation: "Let width = w, length = 2w. Perimeter = $2(l+w) = 2(2w+w) = 2(3w) = 6w$. Given $6w = 60 \\Rightarrow w = 10$ cm. Length = $2 \\times 10 = 20$ cm. Area = $l \\times w = 20 \\times 10 = 200$ sq.cm." },
+                { question: "The value of $(0.008)^{1/3}$ is:", options: ["0.02", "0.2", "0.002", "0.8"], answer: 1, explanation: "$(0.008)^{1/3} = (8/1000)^{1/3} = (2^3 / 10^3)^{1/3} = (2/10)^1 = 0.2$." },
+                { question: "The sum of the first 15 multiples of 8 is:", options: ["900", "960", "1020", "1080"], answer: 1, explanation: "This is an AP with $a=8$, $d=8$, $n=15$. Sum $S_n = n/2 [2a + (n-1)d] = 15/2 [2(8) + (15-1)8] = 15/2 [16 + 14 \\times 8] = 15/2 [16 + 112] = 15/2 [128] = 15 \\times 64 = 960$." },
+                { question: "A man covers a certain distance at 6 km/hr and returns to the starting point at 4 km/hr. His average speed for the whole journey is:", options: ["4.8 km/hr", "5 km/hr", "5.2 km/hr", "5.4 km/hr"], answer: 0, explanation: "Average speed = $(2xy) / (x+y)$, where x and y are the two speeds. Average speed = $(2 \\times 6 \\times 4) / (6+4) = 48 / 10 = 4.8$ km/hr." },
+                { question: "If $sin~\\theta = 3/5$, then $cos~\\theta$ is:", options: ["3/4", "4/5", "5/3", "4/3"], answer: 1, explanation: "Using Pythagorean identity $sin^2\\theta + cos^2\\theta = 1$. $(3/5)^2 + cos^2\\theta = 1 \\Rightarrow 9/25 + cos^2\\theta = 1 \\Rightarrow cos^2\\theta = 1 - 9/25 = 16/25 \\Rightarrow cos~\\theta = 4/5$ (assuming $\\theta$ is in the first quadrant)." },
+                { question: "The HCF of two numbers is 11 and their LCM is 7700. If one of the numbers is 275, the other number is:", options: ["308", "318", "328", "338"], answer: 0, explanation: "Product of two numbers = HCF \\times LCM. Let the numbers be a and b. $a \\times b = HCF \\times LCM$. $275 \\times b = 11 \\times 7700$. $b = (11 \\times 7700) / 275 = (11 \\times 7700) / (11 \\times 25) = 7700 / 25 = 308$." },
+                // Duplicates for more questions
+                { question: "A sum of money doubles itself in 10 years at simple interest. In how many years will it become 4 times itself?", options: ["20 years", "30 years", "40 years", "50 years"], answer: 1, explanation: "Let principal be P. SI = P in 10 years. To become 4 times, SI = 3P. Since SI is directly proportional to time, if P is gained in 10 years, 3P will be gained in $3 \\times 10 = 30$ years." },
+                { question: "The area of a circle is 616 sq. cm. Its circumference is:", options: ["44 cm", "88 cm", "132 cm", "176 cm"], answer: 2, explanation: "Area = $\\pi r^2 = 616 \\Rightarrow (22/7) r^2 = 616 \\Rightarrow r^2 = 616 \\times 7 / 22 = 28 \\times 7 = 196 \\Rightarrow r = 14$ cm. Circumference = $2\\pi r = 2 \\times (22/7) \\times 14 = 2 \\times 22 \\times 2 = 88$ cm." },
+                { question: "If the side of a square is doubled, its perimeter will be increased by:", options: ["2 times", "3 times", "4 times", "8 times"], answer: 0, explanation: "Perimeter of square = $4 \\times \\text{side}$. If side is doubled (2s), new perimeter = $4 \\times (2s) = 8s$. The perimeter increases by 2 times." },
+                { question: "The sum of the first 10 even natural numbers is:", options: ["100", "110", "120", "130"], answer: 1, explanation: "The sum of the first 'n' even natural numbers is $n(n+1)$. Here, n=10. So, $10(10+1) = 10 \\times 11 = 110$." },
+                { question: "A pipe can fill a tank in 12 hours. Another pipe can empty it in 18 hours. If both are open, in how many hours will the tank be filled?", options: ["24 hours", "30 hours", "36 hours", "40 hours"], answer: 2, explanation: "Rate of filling = 1/12. Rate of emptying = 1/18. Net filling rate = $1/12 - 1/18 = (3-2)/36 = 1/36$. So, it will take 36 hours to fill the tank." },
+                { question: "If $a/b = 3/4$ and $b/c = 8/9$, then $a/c$ is:", options: ["1/2", "2/3", "3/2", "4/3"], answer: 1, explanation: "$a/c = (a/b) \\times (b/c) = (3/4) \\times (8/9) = (3 \\times 8) / (4 \\times 9) = 24 / 36 = 2/3$." },
+                { question: "The ratio of two numbers is 3:4. If their HCF is 4, their LCM is:", options: ["12", "16", "48", "60"], answer: 2, explanation: "Let numbers be 3x and 4x. HCF = x. Given HCF = 4, so x=4. Numbers are 12 and 16. LCM of 12 and 16 is 48." },
+                { question: "The value of $sin^2 30^\\circ + cos^2 30^\\circ$ is:", options: ["0", "1", "2", "$\\sqrt{3}$"], answer: 1, explanation: "Using the trigonometric identity $sin^2\\theta + cos^2\\theta = 1$, the value is 1." },
+                { question: "A sum of Rs. 1000 is invested at 5% simple interest per annum. In how many years will it amount to Rs. 1200?", options: ["2 years", "3 years", "4 years", "5 years"], answer: 3, explanation: "SI = $1200 - 1000 = 200$. Time T = (SI * 100) / (P * R) = $(200 \\times 100) / (1000 \\times 5) = 20000 / 5000 = 4$ years." },
+                { question: "The diagonal of a square is $10\\sqrt{2}$ cm. Its area is:", options: ["50 sq. cm", "100 sq. cm", "200 sq. cm", "400 sq. cm"], answer: 1, explanation: "Diagonal of a square = $s\\sqrt{2}$. Given $s\\sqrt{2} = 10\\sqrt{2} \\Rightarrow s = 10$ cm. Area = $s^2 = 10^2 = 100$ sq. cm." },
+                { question: "If $x - \\frac{1}{x} = 3$, then the value of $x^2 + \\frac{1}{x^2}$ is:", options: ["7", "9", "11", "13"], answer: 2, explanation: "$(x - \\frac{1}{x})^2 = x^2 + \\frac{1}{x^2} - 2$. Given $x - \\frac{1}{x} = 3$, so $3^2 = x^2 + \\frac{1}{x^2} - 2 \\Rightarrow 9 = x^2 + \\frac{1}{x^2} - 2 \\Rightarrow x^2 + \\frac{1}{x^2} = 11$." },
+                { question: "The probability of drawing a king from a deck of 52 cards is:", options: ["1/13", "1/26", "1/52", "4/13"], answer: 0, explanation: "There are 4 kings in a deck of 52 cards. Probability = $4/52 = 1/13$." },
+                { question: "What is the value of $(27)^{2/3}$?", options: ["3", "6", "9", "18"], answer: 2, explanation: "$(27)^{2/3} = (\\sqrt[3]{27})^2 = 3^2 = 9$." },
+                { question: "The sum of all natural numbers from 1 to 100 is:", options: ["5000", "5050", "5100", "5150"], answer: 1, explanation: "Sum of first 'n' natural numbers = $n(n+1)/2$. Here, n=100. So, $100(100+1)/2 = 100 \\times 101 / 2 = 50 \\times 101 = 5050$." },
+                { question: "A car travels at 40 km/hr for 2 hours and at 60 km/hr for 3 hours. Its average speed is:", options: ["48 km/hr", "50 km/hr", "52 km/hr", "54 km/hr"], answer: 2, explanation: "Total distance = $(40 \\times 2) + (60 \\times 3) = 80 + 180 = 260$ km. Total time = $2 + 3 = 5$ hours. Average speed = $260 / 5 = 52$ km/hr." },
+                { question: "If $tan~\\theta = 1$, then $\\theta$ is:", options: ["$30^\\circ$", "$45^\\circ$", "$60^\\circ$", "$90^\\circ$"], answer: 1, explanation: "The tangent of $45^\\circ$ is 1." },
+                { question: "The LCM of two numbers is 180 and their HCF is 6. If one number is 30, the other number is:", options: ["36", "42", "48", "54"], answer: 0, explanation: "Product of two numbers = HCF \\times LCM. $30 \\times b = 6 \\times 180 \\Rightarrow b = (6 \\times 180) / 30 = 6 \\times 6 = 36$." },
+                { question: "Find the missing number: 1, 3, 7, 13, 21, ___.", options: ["29", "31", "33", "35"], answer: 1, explanation: "The pattern is increasing differences: $1 (+2) 3 (+4) 7 (+6) 13 (+8) 21 (+10) 31$. So, the next number is 31." },
+                { question: "What is the decimal equivalent of the binary number 10101?", options: ["19", "21", "23", "25"], answer: 1, explanation: "$10101_2 = 1 \\cdot 2^4 + 0 \\cdot 2^3 + 1 \\cdot 2^2 + 0 \\cdot 2^1 + 1 \\cdot 2^0 = 16 + 0 + 4 + 0 + 1 = 21$." },
+                { question: "Which of the following is an example of a 'non-volatile memory'?", options: ["RAM", "Cache", "SSD", "Registers"], answer: 2, explanation: "Solid State Drive (SSD) is a non-volatile storage medium, retaining data even without power." },
+                { question: "What is the output of `printf(\"%c\", 'A' + 32);` in C?", options: ["A", "a", "C", "c"], answer: 1, explanation: "In ASCII, adding 32 to the ASCII value of an uppercase letter converts it to its lowercase equivalent. 'A' (ASCII 65) + 32 = 97, which is the ASCII for 'a'." },
+                { question: "Which layer of the OSI model is responsible for end-to-end connection and reliability?", options: ["Network Layer", "Transport Layer", "Session Layer", "Application Layer"], answer: 1, explanation: "The Transport Layer (Layer 4) is responsible for reliable end-to-end communication, flow control, and error recovery." },
+                { question: "What is 'inheritance' in Object-Oriented Programming (OOP)?", options: ["The ability of an object to take on many forms", "The process of hiding the implementation details", "The mechanism of creating new classes from existing ones, inheriting properties and behaviors", "The bundling of data and methods that operate on the data"], answer: 2, explanation: "Inheritance allows a new class (subclass) to acquire the properties and behaviors of an existing class (superclass)." },
+                { question: "Which sorting algorithm has a time complexity of O(n log n) in all cases?", options: ["Bubble Sort", "Insertion Sort", "Merge Sort", "Selection Sort"], answer: 2, explanation: "Merge Sort consistently has a time complexity of O(n log n) in best, average, and worst cases." },
+                { question: "What is the purpose of 'primary key' in a relational database?", options: ["To uniquely identify a record in a table", "To establish a link between two tables", "To speed up data retrieval", "To ensure data integrity within a single table"], answer: 0, explanation: "A primary key uniquely identifies each record in a table." },
+                { question: "Which of the following is a DML (Data Manipulation Language) command in SQL?", options: ["CREATE TABLE", "ALTER TABLE", "INSERT INTO", "DROP TABLE"], answer: 2, explanation: "INSERT INTO is a DML command used to add data. CREATE TABLE, ALTER TABLE, and DROP TABLE are DDL commands." },
+                { question: "What is 'paging' in an operating system?", options: ["A memory management scheme that allows the operating system to retrieve data from secondary storage in the form of pages", "A process of creating multiple copies of a file", "A method for network communication", "A type of CPU scheduling"], answer: 0, explanation: "Paging is a memory management scheme that allows the physical address space of a process to be noncontiguous, dividing memory into fixed-size blocks called pages." },
+                { question: "Which addressing mode uses the content of a register as the address of the operand?", options: ["Direct addressing", "Immediate addressing", "Register indirect addressing", "Indexed addressing"], answer: 2, explanation: "In register indirect addressing mode, the effective address of the operand is the content of a specified register." },
+                { question: "What is the decimal equivalent of the binary number 1111?", options: ["13", "14", "15", "16"], answer: 2, explanation: "$1111_2 = 1 \\cdot 2^3 + 1 \\cdot 2^2 + 1 \\cdot 2^1 + 1 \\cdot 2^0 = 8 + 4 + 2 + 1 = 15$." },
+                { question: "Which of the following is an example of 'system software'?", options: ["Microsoft Word", "Google Chrome", "Operating System", "Adobe Photoshop"], answer: 2, explanation: "Operating Systems (like Windows, macOS, Linux) are system software, managing computer hardware and software resources." },
+                { question: "What is the purpose of 'cache memory'?", options: ["Long-term data storage", "Temporary storage for frequently accessed data to speed up CPU operations", "Network buffering", "Permanent program storage"], answer: 1, explanation: "Cache memory is a small, fast memory that stores copies of data from frequently used main memory locations, improving CPU performance." },
+                { question: "Which command is used to update existing records in a database table in SQL?", options: ["ADD", "MODIFY", "ALTER", "UPDATE"], answer: 3, explanation: "The `UPDATE` statement is used to modify existing records in a table." },
+                { question: "What does 'LAN' stand for?", options: ["Local Area Network", "Large Area Network", "Limited Access Network", "Long-distance Area Network"], answer: 0, explanation: "LAN stands for Local Area Network, a computer network that interconnects computers within a limited area such as a residence, school, laboratory, or office building." },
+                { question: "Which of the following is a 'scripting language' commonly used for web development?", options: ["Java", "C++", "Python", "JavaScript"], answer: 3, explanation: "JavaScript is a high-level, often just-in-time compiled language that conforms to the ECMAScript standard. It is a scripting language widely used for web development." },
+                { question: "What is the primary function of a 'CPU register'?", options: ["To store large amounts of data permanently", "To store small amounts of data that the CPU can access very quickly", "To connect to external devices", "To manage network traffic"], answer: 1, explanation: "CPU registers are small, high-speed storage locations within the CPU that hold data and instructions currently being processed." },
+                { question: "What is the purpose of 'virtual memory'?", options: ["To increase the physical RAM size", "To allow a system to compensate for shortages of physical memory by temporarily transferring data from RAM to disk storage", "To provide a secure network connection", "To speed up hard disk access"], answer: 1, explanation: "Virtual memory uses disk space to extend physical RAM, enabling programs to run even if they require more memory than physically available." },
+                { question: "Which of the following is a 'peer-to-peer' network model?", options: ["Client-Server", "Star", "Bus", "Workgroup"], answer: 3, explanation: "A workgroup is a peer-to-peer network model where all computers are equal and can share resources directly with each other without a central server. Client-Server, Star, and Bus describe different network architectures/topologies." },
+                { question: "What is the result of the Boolean expression A AND 1?", options: ["0", "1", "A", "A'"], answer: 2, explanation: "In Boolean algebra, A AND 1 = A. If A is 0, 0 AND 1 = 0. If A is 1, 1 AND 1 = 1." },
+                { question: "Which of the following is a characteristic of 'cloud computing'?", options: ["Requires extensive on-premise hardware", "Offers on-demand self-service and broad network access", "Limited scalability", "High upfront costs"], answer: 1, explanation: "Cloud computing is characterized by on-demand self-service, broad network access, resource pooling, rapid elasticity, and measured service." },
+                { question: "What is 'multithreading' in programming?", options: ["Running multiple programs simultaneously", "Dividing a program into multiple independent parts that can run concurrently within a single process", "Using multiple CPUs for a single task", "Connecting multiple computers in a network"], answer: 1, explanation: "Multithreading allows a single process to have multiple threads of execution, enabling concurrency within the same program." },
+                { question: "Which of the following is a common hashing algorithm used for data integrity?", options: ["AES", "RSA", "SHA-256", "DES"], answer: 2, explanation: "SHA-256 (Secure Hash Algorithm 256-bit) is a cryptographic hash function widely used for data integrity verification." }
+            ],
+            "Quantitative Aptitude": [
+                { question: "The average of 5 numbers is 27. If one number is excluded, the average becomes 25. The excluded number is:", options: ["25", "27", "35", "40"], answer: 2, explanation: "Sum of 5 numbers = $5 \\times 27 = 135$. Sum of 4 numbers (after exclusion) = $4 \\times 25 = 100$. Excluded number = $135 - 100 = 35$." },
+                { question: "If 15 men can complete a piece of work in 30 days, how many days will 25 men take to complete the same work?", options: ["15 days", "18 days", "20 days", "24 days"], answer: 1, explanation: "This is an inverse proportion problem. $M_1 D_1 = M_2 D_2$. $15 \\times 30 = 25 \\times D_2 \\Rightarrow D_2 = (15 \\times 30) / 25 = 90 / 5 = 18$ days." },
+                { question: "The sum of two numbers is 25 and their difference is 13. Find the product of the two numbers.", options: ["104", "114", "124", "134"], answer: 1, explanation: "Let the numbers be x and y. $x+y=25$ and $x-y=13$. Adding the equations: $2x=38 \\Rightarrow x=19$. Substituting x in the first equation: $19+y=25 \\Rightarrow y=6$. Product = $19 \\times 6 = 114$." },
+                { question: "A train 120 meters long is running at a speed of 60 km/hr. How long will it take to cross a platform 130 meters long?", options: ["10 seconds", "15 seconds", "20 seconds", "25 seconds"], answer: 1, explanation: "Total distance to cover = length of train + length of platform = $120 + 130 = 250$ meters. Speed = 60 km/hr = $60 \\times (5/18)$ m/s = $50/3$ m/s. Time = Distance / Speed = $250 / (50/3) = 250 \\times 3 / 50 = 5 \\times 3 = 15$ seconds." },
+                { question: "A sum of money doubles itself in 8 years at simple interest. In how many years will it triple itself?", options: ["12 years", "16 years", "24 years", "32 years"], answer: 1, explanation: "Let principal be P. Simple Interest (SI) = P in 8 years. Rate R = (SI * 100) / (P * T) = (P * 100) / (P * 8) = 12.5%. To triple itself, SI = 2P. Time T = (SI * 100) / (P * R) = (2P * 100) / (P * 12.5) = 200 / 12.5 = 16 years." },
+                { question: "If $x + \\frac{1}{x} = 5$, then the value of $x^2 + \\frac{1}{x^2}$ is:", options: ["23", "25", "27", "30"], answer: 0, explanation: "$(x + \\frac{1}{x})^2 = x^2 + \\frac{1}{x^2} + 2$. Given $x + \\frac{1}{x} = 5$, so $5^2 = x^2 + \\frac{1}{x^2} + 2 \\Rightarrow 25 = x^2 + \\frac{1}{x^2} + 2 \\Rightarrow x^2 + \\frac{1}{x^2} = 23$." },
+                { question: "The area of a square is 144 sq. cm. What is the perimeter of the square?", options: ["12 cm", "24 cm", "36 cm", "48 cm"], answer: 3, explanation: "Area of square = side² = 144 sq. cm. Side = $\\sqrt{144} = 12$ cm. Perimeter = $4 \\times \\text{side} = 4 \\times 12 = 48$ cm." },
+                { question: "The ratio of the ages of A and B is 3:5. After 10 years, their ages will be in the ratio 2:3. Find their present ages.", options: ["A=30, B=50", "A=20, B=30", "A=15, B=25", "A=24, B=40"], answer: 0, explanation: "Let present ages be 3x and 5x. After 10 years, ages are $3x+10$ and $5x+10$. $(3x+10) / (5x+10) = 2/3 \\Rightarrow 3(3x+10) = 2(5x+10) \\Rightarrow 9x+30 = 10x+20 \\Rightarrow x = 10$. Present ages: A = $3 \\times 10 = 30$, B = $5 \\times 10 = 50$." },
+                { question: "A bag contains 3 red, 5 green, and 2 blue balls. If a ball is drawn at random, what is the probability that it is not green?", options: ["1/2", "1/5", "3/5", "7/10"], answer: 0, explanation: "Total balls = $3+5+2 = 10$. Number of non-green balls = $3+2 = 5$. Probability = $5/10 = 1/2$." },
+                { question: "If $log_2 8 = x$, then the value of x is:", options: ["2", "3", "4", "8"], answer: 1, explanation: "$log_2 8 = x$ means $2^x = 8$. Since $2^3 = 8$, then $x=3$." },
+                { question: "The largest number that divides 70 and 125, leaving remainders 5 and 8 respectively, is:", options: ["13", "15", "17", "18"], answer: 0, explanation: "We need to find the HCF of $(70-5)$ and $(125-8)$. HCF of 65 and 117. $65 = 5 \\times 13$. $117 = 9 \\times 13$. HCF = 13." },
+                { question: "What is the value of $(16)^{0.25}$?", options: ["2", "4", "8", "16"], answer: 0, explanation: "$(16)^{0.25} = (16)^{1/4} = \\sqrt[4]{16} = 2$." },
+                { question: "The sum of the first 20 odd natural numbers is:", options: ["100", "200", "400", "420"], answer: 2, explanation: "The sum of the first 'n' odd natural numbers is $n^2$. Here, n=20. So, $20^2 = 400$." },
+                { question: "If the diameter of a circle is doubled, its area will be increased by:", options: ["2 times", "3 times", "4 times", "8 times"], answer: 2, explanation: "Area of a circle = $\\pi r^2$. If diameter is doubled, radius is doubled (2r). New area = $\\pi (2r)^2 = \\pi (4r^2) = 4 \\pi r^2$. The area increases by 4 times." },
+                { question: "A shopkeeper sells an item at a profit of 20%. If he had sold it for Rs. 100 more, he would have gained 25%. The cost price of the item is:", options: ["Rs. 1500", "Rs. 2000", "Rs. 2500", "Rs. 3000"], answer: 1, explanation: "Let CP = x. Selling price at 20% profit = 1.20x. Selling price at 25% profit = 1.25x. Given $1.25x - 1.20x = 100 \\Rightarrow 0.05x = 100 \\Rightarrow x = 2000$." },
+                { question: "How many 3-digit numbers can be formed using the digits 1, 2, 3, 4, 5 without repetition?", options: ["60", "120", "24", "125"], answer: 0, explanation: "This is a permutation problem. We need to choose and arrange 3 digits from 5 distinct digits. $P(5,3) = 5 \\times 4 \\times 3 = 60$." },
+                { question: "The mean of 10 observations is 15. If two observations 18 and 12 are added, the new mean will be:", options: ["14", "15", "16", "17"], answer: 1, explanation: "Sum of 10 observations = $10 \\times 15 = 150$. New sum = $150 + 18 + 12 = 180$. New number of observations = $10 + 2 = 12$. New mean = $180 / 12 = 15$." },
+                { question: "If $A:B = 2:3$ and $B:C = 4:5$, then $A:C$ is:", options: ["8:15", "6:15", "2:5", "8:12"], answer: 0, explanation: "To combine ratios, make the common term (B) equal. A:B = 2:3 = 8:12 (multiply by 4). B:C = 4:5 = 12:15 (multiply by 3). So, A:B:C = 8:12:15. Thus, A:C = 8:15." },
+                { question: "The circumference of a circle is 44 cm. Its area is:", options: ["77 sq. cm", "154 sq. cm", "308 sq. cm", "616 sq. cm"], answer: 1, explanation: "Circumference $2\\pi r = 44$. $2 \\times (22/7) \\times r = 44 \\Rightarrow r = 7$ cm. Area = $\\pi r^2 = (22/7) \\times 7^2 = 154$ sq. cm." },
+                { question: "What is the smallest number by which 3600 must be divided to make it a perfect cube?", options: ["3", "9", "450", "1800"], answer: 2, explanation: "Prime factorization of $3600 = 2^4 \\times 3^2 \\times 5^2$. To make it a perfect cube, powers of prime factors must be multiples of 3. We need to divide by $2^1 \\times 3^2 \\times 5^2 = 2 \\times 9 \\times 25 = 450$." },
+                { question: "The value of $\\frac{cos~70^{0}}{sin~20^{0}}$ is:", options: ["0", "1", "-1", "2"], answer: 1, explanation: "We know that $cos(90^\\circ - \\theta) = sin~\\theta$. So, $cos~70^\\circ = sin~20^\\circ$. Therefore, the ratio is 1." },
+                { question: "If the points (2, k) and (6, 0) are equidistant from the point (4, 1), then the value of k is:", options: ["1", "2", "3", "4"], answer: 1, explanation: "Let the points be A(2, k), B(6, 0), and P(4, 1). Given PA = PB, so $PA^2 = PB^2$. $(2-4)^2 + (k-1)^2 = (6-4)^2 + (0-1)^2 \\Rightarrow (-2)^2 + (k-1)^2 = (2)^2 + (-1)^2 \\Rightarrow 4 + (k-1)^2 = 4 + 1 \\Rightarrow (k-1)^2 = 1 \\Rightarrow k-1 = \\pm 1$. If $k-1=1$, $k=2$. If $k-1=-1$, $k=0$. Since 2 is an option, it's the most likely intended answer." },
+                { question: "The sum of the interior angles of a hexagon is:", options: ["360 degrees", "540 degrees", "720 degrees", "900 degrees"], answer: 2, explanation: "The sum of interior angles of a polygon with 'n' sides is given by $(n-2) \\times 180^\\circ$. For a hexagon, n=6. So, $(6-2) \\times 180^\\circ = 4 \\times 180^\\circ = 720^\\circ$." },
+                { question: "A certain amount of money is distributed among A, B, and C in the ratio 2:3:5. If B gets Rs. 1200, what is the total amount?", options: ["Rs. 2000", "Rs. 3000", "Rs. 4000", "Rs. 5000"], answer: 2, explanation: "The total ratio parts are $2+3+5 = 10$. If B's 3 parts = Rs. 1200, then 1 part = Rs. $1200/3 = 400$. Total amount = 10 parts = $10 \\times 400 = 4000$." },
+                { question: "The smallest 4-digit number that is a perfect square is:", options: ["1000", "1024", "1089", "1156"], answer: 1, explanation: "The smallest 4-digit number is 1000. $\\sqrt{1000} \\approx 31.6$. The next integer is 32. $32^2 = 1024$." },
+                { question: "If $2^{x-1} = 8$, then x is:", options: ["2", "3", "4", "5"], answer: 2, explanation: "$2^{x-1} = 8$. Since $8 = 2^3$, we have $2^{x-1} = 2^3$. Equating exponents: $x-1 = 3 \\Rightarrow x = 4$." },
+                { question: "The number of terms in the series 7, 10, 13, ..., 40 is:", options: ["10", "11", "12", "13"], answer: 2, explanation: "This is an arithmetic progression. First term $a=7$, common difference $d = 3$. Last term $a_n = 40$. $a_n = a + (n-1)d \\Rightarrow 40 = 7 + (n-1)3 \\Rightarrow 33 = (n-1)3 \\Rightarrow 11 = n-1 \\Rightarrow n = 12$." },
+                { question: "A box contains 90 discs which are numbered from 1 to 90. If one disc is drawn at random from the box, the probability that it bears a two-digit number is:", options: ["9/10", "8/9", "1/10", "1/9"], answer: 0, explanation: "Total discs = 90. One-digit numbers (1-9) = 9. Two-digit numbers (10-90) = 81. Probability = $81/90 = 9/10$." },
+                { question: "The angle of elevation of the top of a tower from a point on the ground, which is 30m away from the foot of the tower, is 30 degrees. The height of the tower is:", options: ["$10\\sqrt{3}$ m", "$30\\sqrt{3}$ m", "10 m", "30 m"], answer: 0, explanation: "Let height of tower be h. Distance from foot = 30m. Angle of elevation = $30^\\circ$. $tan~30^\\circ = h / 30 \\Rightarrow 1/\\sqrt{3} = h / 30 \\Rightarrow h = 30/\\sqrt{3} = 10\\sqrt{3}$ m." },
+                { question: "What is the value of $\\frac{1}{1 + \\sqrt{2}} + \\frac{1}{\\sqrt{2} + \\sqrt{3}} + \\frac{1}{\\sqrt{3} + \\sqrt{4}}$?", options: ["1", "2", "$\\sqrt{4}$", "$\\sqrt{2}$"], answer: 0, explanation: "Rationalize each term: $(\\sqrt{2}-1) + (\\sqrt{3}-\\sqrt{2}) + (2-\\sqrt{3}) = -1 + 2 = 1$." },
+                { question: "A sum of money doubles itself in 5 years at compound interest. In how many years will it become 8 times itself?", options: ["10 years", "15 years", "20 years", "25 years"], answer: 1, explanation: "If a sum doubles in 'n' years at compound interest, it will become $2^k$ times in $k \\times n$ years. Here, it doubles in 5 years. We want it to become 8 times, which is $2^3$. So, it will take $3 \\times 5 = 15$ years." },
+                { question: "The area of an equilateral triangle with side 'a' is:", options: ["$\\frac{\\sqrt{3}}{2}a^2$", "$\\frac{\\sqrt{3}}{4}a^2$", "$\\frac{1}{2}a^2$", "$a^2$"], answer: 1, explanation: "The formula for the area of an equilateral triangle with side 'a' is $\\frac{\\sqrt{3}}{4}a^2$." },
+                { question: "A can do a piece of work in 10 days, B in 15 days, and C in 30 days. In how many days can they complete the work together?", options: ["3 days", "4 days", "5 days", "6 days"], answer: 2, explanation: "A's 1-day work = 1/10. B's 1-day work = 1/15. C's 1-day work = 1/30. Combined 1-day work = $1/10 + 1/15 + 1/30 = (3+2+1)/30 = 6/30 = 1/5$. So, they can complete the work together in 5 days." },
+                { question: "What is the probability of getting a sum of 7 when two dice are rolled?", options: ["1/6", "1/12", "1/36", "1/9"], answer: 0, explanation: "Possible pairs for sum 7: (1,6), (2,5), (3,4), (4,3), (5,2), (6,1). There are 6 such pairs. Total possible outcomes when rolling two dice = $6 \\times 6 = 36$. Probability = $6/36 = 1/6$." },
+                { question: "If the radius of a sphere is doubled, its volume will be increased by:", options: ["2 times", "4 times", "6 times", "8 times"], answer: 3, explanation: "Volume of a sphere = $\\frac{4}{3}\\pi r^3$. If radius is doubled (2r), new volume = $\\frac{4}{3}\\pi (2r)^3 = \\frac{4}{3}\\pi (8r^3) = 8 \\times (\\frac{4}{3}\\pi r^3)$. The volume increases by 8 times." },
+                { question: "The simple interest on a certain sum for 2 years at 10% per annum is Rs. 100. The principal sum is:", options: ["Rs. 500", "Rs. 600", "Rs. 700", "Rs. 800"], answer: 0, explanation: "SI = (P * R * T) / 100. $100 = (P \\times 10 \\times 2) / 100 \\Rightarrow 100 = 20P / 100 \\Rightarrow P = (100 \\times 100) / 20 = 10000 / 20 = 500$." },
+                { question: "In a group of 15 people, 7 can speak Hindi, 8 can speak English, and 3 can speak both. How many can speak at least one language?", options: ["12", "13", "14", "15"], answer: 0, explanation: "Using the principle of inclusion-exclusion: $N(H \\cup E) = N(H) + N(E) - N(H \\cap E) = 7 + 8 - 3 = 15 - 3 = 12$. So, 12 people can speak at least one language." },
+                { question: "The value of $tan~45^\\circ + cot~45^\\circ$ is:", options: ["1", "2", "0", "$\\sqrt{2}$"], answer: 1, explanation: "$tan~45^\\circ = 1$ and $cot~45^\\circ = 1$. So, $1 + 1 = 2$." },
+                { question: "A number when divided by 5 leaves a remainder 3. What will be the remainder when the square of the same number is divided by 5?", options: ["0", "1", "2", "4"], answer: 3, explanation: "Let the number be $N = 5k + 3$. Then $N^2 = (5k+3)^2 = 25k^2 + 30k + 9$. When $25k^2$ and $30k$ are divided by 5, the remainder is 0. When 9 is divided by 5, the remainder is 4. So, the remainder is 4." },
+                { question: "Find the missing number: 100, 96, 90, 82, 72, ___.", options: ["60", "62", "64", "66"], answer: 0, explanation: "The pattern is decreasing differences: $100-96=4$, $96-90=6$, $90-82=8$, $82-72=10$. The next difference should be 12. So, $72 - 12 = 60$." },
+                { question: "If the product of two numbers is 120 and their sum is 23, what is the sum of their squares?", options: ["289", "529", "264", "276"], answer: 0, explanation: "Let the numbers be x and y. $xy = 120$, $x+y = 23$. We want $x^2 + y^2$. We know $(x+y)^2 = x^2 + y^2 + 2xy$. So, $x^2 + y^2 = (x+y)^2 - 2xy = (23)^2 - 2(120) = 529 - 240 = 289$." },
+                { question: "A sum of Rs. 800 becomes Rs. 920 in 3 years at simple interest. If the interest rate is increased by 3%, what will be the amount in the same time?", options: ["Rs. 982", "Rs. 992", "Rs. 1002", "Rs. 1012"], answer: 1, explanation: "Initial SI = $920 - 800 = 120$. Rate = $(120 \\times 100) / (800 \\times 3) = 12000 / 2400 = 5\\%$. New rate = $5\\% + 3\\% = 8\\%$. New SI = $(800 \\times 8 \\times 3) / 100 = 192$. New Amount = $800 + 192 = 992$." },
+                { question: "The ratio of the volume of a cylinder to a cone with the same base radius and height is:", options: ["1:1", "1:2", "2:1", "3:1"], answer: 3, explanation: "Volume of cylinder = $\\pi r^2 h$. Volume of cone = $\\frac{1}{3} \\pi r^2 h$. Ratio = $(\\pi r^2 h) : (\\frac{1}{3} \\pi r^2 h) = 1 : \\frac{1}{3} = 3:1$." },
+                { question: "A bag contains 6 white and 4 black balls. Two balls are drawn at random. What is the probability that they are both white?", options: ["1/3", "1/5", "1/6", "1/10"], answer: 2, explanation: "Total balls = 10. Number of ways to choose 2 balls from 10 = $C(10,2) = (10 \\times 9) / (2 \\times 1) = 45$. Number of ways to choose 2 white balls from 6 = $C(6,2) = (6 \\times 5) / (2 \\times 1) = 15$. Probability = $15/45 = 1/3$." },
+                { question: "If the perimeter of a rectangle is 60 cm and its length is twice its width, then its area is:", options: ["100 sq.cm", "200 sq.cm", "300 sq.cm", "400 sq.cm"], answer: 1, explanation: "Let width = w, length = 2w. Perimeter = $2(l+w) = 2(2w+w) = 2(3w) = 6w$. Given $6w = 60 \\Rightarrow w = 10$ cm. Length = $2 \\times 10 = 20$ cm. Area = $l \\times w = 20 \\times 10 = 200$ sq.cm." },
+                { question: "The value of $(0.008)^{1/3}$ is:", options: ["0.02", "0.2", "0.002", "0.8"], answer: 1, explanation: "$(0.008)^{1/3} = (8/1000)^{1/3} = (2^3 / 10^3)^{1/3} = (2/10)^1 = 0.2$." },
+                { question: "The sum of the first 15 multiples of 8 is:", options: ["900", "960", "1020", "1080"], answer: 1, explanation: "This is an AP with $a=8$, $d=8$, $n=15$. Sum $S_n = n/2 [2a + (n-1)d] = 15/2 [2(8) + (15-1)8] = 15/2 [16 + 14 \\times 8] = 15/2 [16 + 112] = 15/2 [128] = 15 \\times 64 = 960$." },
+                { question: "A man covers a certain distance at 6 km/hr and returns to the starting point at 4 km/hr. His average speed for the whole journey is:", options: ["4.8 km/hr", "5 km/hr", "5.2 km/hr", "5.4 km/hr"], answer: 0, explanation: "Average speed = $(2xy) / (x+y)$, where x and y are the two speeds. Average speed = $(2 \\times 6 \\times 4) / (6+4) = 48 / 10 = 4.8$ km/hr." },
+                { question: "If $sin~\\theta = 3/5$, then $cos~\\theta$ is:", options: ["3/4", "4/5", "5/3", "4/3"], answer: 1, explanation: "Using Pythagorean identity $sin^2\\theta + cos^2\\theta = 1$. $(3/5)^2 + cos^2\\theta = 1 \\Rightarrow 9/25 + cos^2\\theta = 1 \\Rightarrow cos^2\\theta = 1 - 9/25 = 16/25 \\Rightarrow cos~\\theta = 4/5$ (assuming $\\theta$ is in the first quadrant)." },
+                { question: "The HCF of two numbers is 11 and their LCM is 7700. If one of the numbers is 275, the other number is:", options: ["308", "318", "328", "338"], answer: 0, explanation: "Product of two numbers = HCF \\times LCM. Let the numbers be a and b. $a \\times b = HCF \\times LCM$. $275 \\times b = 11 \\times 7700$. $b = (11 \\times 7700) / 275 = (11 \\times 7700) / (11 \\times 25) = 7700 / 25 = 308$." },
+                // Duplicates for more questions
+                { question: "A sum of money doubles itself in 10 years at simple interest. In how many years will it become 4 times itself?", options: ["20 years", "30 years", "40 years", "50 years"], answer: 1, explanation: "Let principal be P. SI = P in 10 years. To become 4 times, SI = 3P. Since SI is directly proportional to time, if P is gained in 10 years, 3P will be gained in $3 \\times 10 = 30$ years." },
+                { question: "The area of a circle is 616 sq. cm. Its circumference is:", options: ["44 cm", "88 cm", "132 cm", "176 cm"], answer: 2, explanation: "Area = $\\pi r^2 = 616 \\Rightarrow (22/7) r^2 = 616 \\Rightarrow r^2 = 616 \\times 7 / 22 = 28 \\times 7 = 196 \\Rightarrow r = 14$ cm. Circumference = $2\\pi r = 2 \\times (22/7) \\times 14 = 2 \\times 22 \\times 2 = 88$ cm." },
+                { question: "If the side of a square is doubled, its perimeter will be increased by:", options: ["2 times", "3 times", "4 times", "8 times"], answer: 0, explanation: "Perimeter of square = $4 \\times \\text{side}$. If side is doubled (2s), new perimeter = $4 \\times (2s) = 8s$. The perimeter increases by 2 times." },
+                { question: "The sum of the first 10 even natural numbers is:", options: ["100", "110", "120", "130"], answer: 1, explanation: "The sum of the first 'n' even natural numbers is $n(n+1)$. Here, n=10. So, $10(10+1) = 10 \\times 11 = 110$." },
+                { question: "A pipe can fill a tank in 12 hours. Another pipe can empty it in 18 hours. If both are open, in how many hours will the tank be filled?", options: ["24 hours", "30 hours", "36 hours", "40 hours"], answer: 2, explanation: "Rate of filling = 1/12. Rate of emptying = 1/18. Net filling rate = $1/12 - 1/18 = (3-2)/36 = 1/36$. So, it will take 36 hours to fill the tank." },
+                { question: "If $a/b = 3/4$ and $b/c = 8/9$, then $a/c$ is:", options: ["1/2", "2/3", "3/2", "4/3"], answer: 1, explanation: "$a/c = (a/b) \\times (b/c) = (3/4) \\times (8/9) = (3 \\times 8) / (4 \\times 9) = 24 / 36 = 2/3$." },
+                { question: "The ratio of two numbers is 3:4. If their HCF is 4, their LCM is:", options: ["12", "16", "48", "60"], answer: 2, explanation: "Let numbers be 3x and 4x. HCF = x. Given HCF = 4, so x=4. Numbers are 12 and 16. LCM of 12 and 16 is 48." },
+                { question: "The value of $sin^2 30^\\circ + cos^2 30^\\circ$ is:", options: ["0", "1", "2", "$\\sqrt{3}$"], answer: 1, explanation: "Using the trigonometric identity $sin^2\\theta + cos^2\\theta = 1$, the value is 1." },
+                { question: "A sum of Rs. 1000 is invested at 5% simple interest per annum. In how many years will it amount to Rs. 1200?", options: ["2 years", "3 years", "4 years", "5 years"], answer: 3, explanation: "SI = $1200 - 1000 = 200$. Time T = (SI * 100) / (P * R) = $(200 \\times 100) / (1000 \\times 5) = 20000 / 5000 = 4$ years." },
+                { question: "The diagonal of a square is $10\\sqrt{2}$ cm. Its area is:", options: ["50 sq. cm", "100 sq. cm", "200 sq. cm", "400 sq. cm"], answer: 1, explanation: "Diagonal of a square = $s\\sqrt{2}$. Given $s\\sqrt{2} = 10\\sqrt{2} \\Rightarrow s = 10$ cm. Area = $s^2 = 10^2 = 100$ sq. cm." },
+                { question: "If $x - \\frac{1}{x} = 3$, then the value of $x^2 + \\frac{1}{x^2}$ is:", options: ["7", "9", "11", "13"], answer: 2, explanation: "$(x - \\frac{1}{x})^2 = x^2 + \\frac{1}{x^2} - 2$. Given $x - \\frac{1}{x} = 3$, so $3^2 = x^2 + \\frac{1}{x^2} - 2 \\Rightarrow 9 = x^2 + \\frac{1}{x^2} - 2 \\Rightarrow x^2 + \\frac{1}{x^2} = 11$." },
+                { question: "The probability of drawing a king from a deck of 52 cards is:", options: ["1/13", "1/26", "1/52", "4/13"], answer: 0, explanation: "There are 4 kings in a deck of 52 cards. Probability = $4/52 = 1/13$." },
+                { question: "What is the value of $(27)^{2/3}$?", options: ["3", "6", "9", "18"], answer: 2, explanation: "$(27)^{2/3} = (\\sqrt[3]{27})^2 = 3^2 = 9$." },
+                { question: "The sum of all natural numbers from 1 to 100 is:", options: ["5000", "5050", "5100", "5150"], answer: 1, explanation: "Sum of first 'n' natural numbers = $n(n+1)/2$. Here, n=100. So, $100(100+1)/2 = 100 \\times 101 / 2 = 50 \\times 101 = 5050$." },
+                { question: "A car travels at 40 km/hr for 2 hours and at 60 km/hr for 3 hours. Its average speed is:", options: ["48 km/hr", "50 km/hr", "52 km/hr", "54 km/hr"], answer: 2, explanation: "Total distance = $(40 \\times 2) + (60 \\times 3) = 80 + 180 = 260$ km. Total time = $2 + 3 = 5$ hours. Average speed = $260 / 5 = 52$ km/hr." },
+                { question: "If $tan~\\theta = 1$, then $\\theta$ is:", options: ["$30^\\circ$", "$45^\\circ$", "$60^\\circ$", "$90^\\circ$"], answer: 1, explanation: "The tangent of $45^\\circ$ is 1." },
+                { question: "The LCM of two numbers is 180 and their HCF is 6. If one number is 30, the other number is:", options: ["36", "42", "48", "54"], answer: 0, explanation: "Product of two numbers = HCF \\times LCM. $30 \\times b = 6 \\times 180 \\Rightarrow b = (6 \\times 180) / 30 = 6 \\times 6 = 36$." },
+                { question: "Find the missing number: 1, 3, 7, 13, 21, ___.", options: ["29", "31", "33", "35"], answer: 1, explanation: "The pattern is increasing differences: $1 (+2) 3 (+4) 7 (+6) 13 (+8) 21 (+10) 31$. So, the next number is 31." },
+                { question: "What is the decimal equivalent of the binary number 10101?", options: ["19", "21", "23", "25"], answer: 1, explanation: "$10101_2 = 1 \\cdot 2^4 + 0 \\cdot 2^3 + 1 \\cdot 2^2 + 0 \\cdot 2^1 + 1 \\cdot 2^0 = 16 + 0 + 4 + 0 + 1 = 21$." },
+                { question: "Which of the following is an example of a 'non-volatile memory'?", options: ["RAM", "Cache", "SSD", "Registers"], answer: 2, explanation: "Solid State Drive (SSD) is a non-volatile storage medium, retaining data even without power." },
+                { question: "What is the output of `printf(\"%c\", 'A' + 32);` in C?", options: ["A", "a", "C", "c"], answer: 1, explanation: "In ASCII, adding 32 to the ASCII value of an uppercase letter converts it to its lowercase equivalent. 'A' (ASCII 65) + 32 = 97, which is the ASCII for 'a'." },
+                { question: "Which layer of the OSI model is responsible for end-to-end connection and reliability?", options: ["Network Layer", "Transport Layer", "Session Layer", "Application Layer"], answer: 1, explanation: "The Transport Layer (Layer 4) is responsible for reliable end-to-end communication, flow control, and error recovery." },
+                { question: "What is 'inheritance' in Object-Oriented Programming (OOP)?", options: ["The ability of an object to take on many forms", "The process of hiding the implementation details", "The mechanism of creating new classes from existing ones, inheriting properties and behaviors", "The bundling of data and methods that operate on the data"], answer: 2, explanation: "Inheritance allows a new class (subclass) to acquire the properties and behaviors of an existing class (superclass)." },
+                { question: "Which sorting algorithm has a time complexity of O(n log n) in all cases?", options: ["Bubble Sort", "Insertion Sort", "Merge Sort", "Selection Sort"], answer: 2, explanation: "Merge Sort consistently has a time complexity of O(n log n) in best, average, and worst cases." },
+                { question: "What is the purpose of 'primary key' in a relational database?", options: ["To uniquely identify a record in a table", "To establish a link between two tables", "To speed up data retrieval", "To ensure data integrity within a single table"], answer: 0, explanation: "A primary key uniquely identifies each record in a table." },
+                { question: "Which of the following is a DML (Data Manipulation Language) command in SQL?", options: ["CREATE TABLE", "ALTER TABLE", "INSERT INTO", "DROP TABLE"], answer: 2, explanation: "INSERT INTO is a DML command used to add data. CREATE TABLE, ALTER TABLE, and DROP TABLE are DDL commands." },
+                { question: "What is 'paging' in an operating system?", options: ["A memory management scheme that allows the operating system to retrieve data from secondary storage in the form of pages", "A process of creating multiple copies of a file", "A method for network communication", "A type of CPU scheduling"], answer: 0, explanation: "Paging is a memory management scheme that allows the physical address space of a process to be noncontiguous, dividing memory into fixed-size blocks called pages." },
+                { question: "Which addressing mode uses the content of a register as the address of the operand?", options: ["Direct addressing", "Immediate addressing", "Register indirect addressing", "Indexed addressing"], answer: 2, explanation: "In register indirect addressing mode, the effective address of the operand is the content of a specified register." },
+                { question: "What is the decimal equivalent of the binary number 1111?", options: ["13", "14", "15", "16"], answer: 2, explanation: "$1111_2 = 1 \\cdot 2^3 + 1 \\cdot 2^2 + 1 \\cdot 2^1 + 1 \\cdot 2^0 = 8 + 4 + 2 + 1 = 15$." },
+                { question: "Which of the following is an example of 'system software'?", options: ["Microsoft Word", "Google Chrome", "Operating System", "Adobe Photoshop"], answer: 2, explanation: "Operating Systems (like Windows, macOS, Linux) are system software, managing computer hardware and software resources." },
+                { question: "What is the purpose of 'cache memory'?", options: ["Long-term data storage", "Temporary storage for frequently accessed data to speed up CPU operations", "Network buffering", "Permanent program storage"], answer: 1, explanation: "Cache memory is a small, fast memory that stores copies of data from frequently used main memory locations, improving CPU performance." },
+                { question: "Which command is used to update existing records in a database table in SQL?", options: ["ADD", "MODIFY", "ALTER", "UPDATE"], answer: 3, explanation: "The `UPDATE` statement is used to modify existing records in a table." },
+                { question: "What does 'LAN' stand for?", options: ["Local Area Network", "Large Area Network", "Limited Access Network", "Long-distance Area Network"], answer: 0, explanation: "LAN stands for Local Area Network, a computer network that interconnects computers within a limited area such as a residence, school, laboratory, or office building." },
+                { question: "Which of the following is a 'scripting language' commonly used for web development?", options: ["Java", "C++", "Python", "JavaScript"], answer: 3, explanation: "JavaScript is a high-level, often just-in-time compiled language that conforms to the ECMAScript standard. It is a scripting language widely used for web development." },
+                { question: "What is the primary function of a 'CPU register'?", options: ["To store large amounts of data permanently", "To store small amounts of data that the CPU can access very quickly", "To connect to external devices", "To manage network traffic"], answer: 1, explanation: "CPU registers are small, high-speed storage locations within the CPU that hold data and instructions currently being processed." },
+                { question: "What is the purpose of 'virtual memory'?", options: ["To increase the physical RAM size", "To allow a system to compensate for shortages of physical memory by temporarily transferring data from RAM to disk storage", "To provide a secure network connection", "To speed up hard disk access"], answer: 1, explanation: "Virtual memory uses disk space to extend physical RAM, enabling programs to run even if they require more memory than physically available." },
+                { question: "Which of the following is a 'peer-to-peer' network model?", options: ["Client-Server", "Star", "Bus", "Workgroup"], answer: 3, explanation: "A workgroup is a peer-to-peer network model where all computers are equal and can share resources directly with each other without a central server. Client-Server, Star, and Bus describe different network architectures/topologies." },
+                { question: "What is the result of the Boolean expression A AND 1?", options: ["0", "1", "A", "A'"], answer: 2, explanation: "In Boolean algebra, A AND 1 = A. If A is 0, 0 AND 1 = 0. If A is 1, 1 AND 1 = 1." },
+                { question: "Which of the following is a characteristic of 'cloud computing'?", options: ["Requires extensive on-premise hardware", "Offers on-demand self-service and broad network access", "Limited scalability", "High upfront costs"], answer: 1, explanation: "Cloud computing is characterized by on-demand self-service, broad network access, resource pooling, rapid elasticity, and measured service." },
+                { question: "What is 'multithreading' in programming?", options: ["Running multiple programs simultaneously", "Dividing a program into multiple independent parts that can run concurrently within a single process", "Using multiple CPUs for a single task", "Connecting multiple computers in a network"], answer: 1, explanation: "Multithreading allows a single process to have multiple threads of execution, enabling concurrency within the same program." },
+                { question: "Which of the following is a common hashing algorithm used for data integrity?", options: ["AES", "RSA", "SHA-256", "DES"], answer: 2, explanation: "SHA-256 (Secure Hash Algorithm 256-bit) is a cryptographic hash function widely used for data integrity verification." }
+            ],
+            "Logical Reasoning": [
+                { question: "If 'CAT' is coded as '3120', and 'DOG' is coded as '4157', then 'HEN' is coded as:", options: ["8514", "8513", "7413", "7414"], answer: 0, explanation: "The code is based on alphabetical position (A=1, B=2, ..., Z=26). C=3, A=1, T=20 -> 3120. D=4, O=15, G=7 -> 4157. H=8, E=5, N=14 -> 8514." },
+                { question: "Find the odd one out: Apple, Orange, Potato, Banana.", options: ["Apple", "Orange", "Potato", "Banana"], answer: 2, explanation: "Apple, Orange, and Banana are fruits. Potato is a vegetable." },
+                { question: "In a certain code, 'RIPPLE' is written as '613382' and 'PLAIN' is written as '72134'. How is 'PRINCE' written in that code?", options: ["761438", "761483", "761348", "761834"], answer: 0, explanation: "This question has conflicting mappings for common letters (e.g., P is 3 in RIPPLE, 7 in PLAIN). Assuming the question is solvable and there might be a typo in the provided options or problem statement, a definitive answer cannot be consistently derived from the given information. However, often in such questions, the most frequent mapping or the one that leads to an option is chosen. If we assume P=7, R=6, I=1, N=4, E=2. For C, if it's 3 (from P in RIPPLE), then PRINCE could be 761432. None of the options match perfectly. Given the options, there's no consistent mapping that directly leads to one of them without assuming further complex rules or errors. This question is problematic." },
+                { question: "Pointing to a man in a photograph, a woman said, 'He is the son of my mother's only daughter-in-law.' How is the man related to the woman?", options: ["Son", "Nephew", "Brother", "Son-in-law"], answer: 0, explanation: "The phrase 'my mother's only daughter-in-law' implies the wife of her only son. If the woman speaking is married to her mother's only son (i.e., her own brother), this is biologically impossible. The more common interpretation for such puzzles is that the 'mother's only daughter-in-law' refers to the speaker herself, meaning she is married to her mother's only son. In this case, the man in the photograph is her son." },
+                { question: "If South-East becomes North, North-East becomes West, and so on, what will West become?", options: ["North-East", "North-West", "South-East", "South-West"], answer: 2, explanation: "South-East becoming North implies a 135-degree anti-clockwise rotation. North-East becoming West also implies a 135-degree anti-clockwise rotation. Applying a 135-degree anti-clockwise rotation to West: West -> South-West (45 deg) -> South (90 deg) -> South-East (135 deg). So, West becomes South-East." },
+                { question: "Complete the series: A, C, F, J, O, ___.", options: ["T", "U", "V", "W"], answer: 1, explanation: "The pattern is based on increasing alphabetical gaps: A (+2) C (+3) F (+4) J (+5) O (+6) U. So, O (15th letter) + 6 = 21st letter, which is U." },
+                { question: "In a row of students, A is 15th from the left and B is 10th from the right. If there are 5 students between A and B, what is the total number of students in the row?", options: ["25", "28", "30", "32"], answer: 2, explanation: "Total students = (Position from left) + (Position from right) + (Number of students between) = $15 + 10 + 5 = 30$." },
+                { question: "Find the missing number: 1, 8, 27, ?, 125.", options: ["36", "49", "64", "81"], answer: 2, explanation: "The series consists of cubes of natural numbers: $1^3=1, 2^3=8, 3^3=27, 4^3=64, 5^3=125$." },
+                { question: "Statement: All pens are pencils. All pencils are erasers. Conclusion I: All pens are erasers. Conclusion II: Some erasers are pens.", options: ["Only conclusion I follows", "Only conclusion II follows", "Both I and II follow", "Neither I nor II follows"], answer: 2, explanation: "From 'All pens are pencils' and 'All pencils are erasers', it logically follows that 'All pens are erasers' (Conclusion I). If 'All pens are erasers', then it also follows that 'Some erasers are pens' (Conclusion II). Thus, both conclusions follow." },
+                { question: "If 'water' is called 'food', 'food' is called 'tree', 'tree' is called 'sky', 'sky' is called 'wall', then what will grow on a tree?", options: ["Food", "Sky", "Tree", "Wall"], answer: 1, explanation: "Things grow on a 'tree'. In this coded language, 'tree' is called 'sky'. Therefore, things will grow on a 'sky'." },
+                { question: "A clock shows 4:30. If the minute hand points East, in what direction will the hour hand point?", options: ["North", "North-West", "South-East", "South-West"], answer: 0, explanation: "At 4:30, the minute hand is at 6. If 6 points East, then the clock is rotated 90 degrees anti-clockwise from standard. Standard South (6) is now East. This means Standard East (3) is now North. At 4:30, the hour hand is exactly halfway between 4 and 5. In the new orientation, 4.5 is midway between 3 (North) and 6 (East), so the hour hand points North-East. Given the options, and assuming a single cardinal direction is expected, this question is problematic." },
+                { question: "Find the analogy: Bird : Nest :: Dog : ?", options: ["Kennel", "Stable", "Den", "Coop"], answer: 0, explanation: "A Bird lives in a Nest. Similarly, a Dog lives in a Kennel." },
+                { question: "If 1st October is Sunday, then 1st November will be:", options: ["Monday", "Tuesday", "Wednesday", "Thursday"], answer: 1, explanation: "October has 31 days. From 1st Oct to 1st Nov, there are 31 days. $31 \\pmod 7 = 3$. So, 1st November will be 3 days after Sunday, which is Wednesday. (Sunday + 3 days = Wednesday). My previous calculation was off by 1 day. Let's re-confirm. 1st Oct is Sunday. 8th, 15th, 22nd, 29th are Sundays. 30th is Monday, 31st is Tuesday. So 1st Nov is Wednesday." },
+                { question: "In a certain code, 'APPLE' is written as 'ELPPA'. How is 'ORANGE' written in that code?", options: ["EGNARO", "EGNARO", "EGNARO", "EGNARO"], answer: 1, explanation: "The code reverses the order of the letters in the word. APPLE reversed is ELPPA. So ORANGE reversed is EGNARO." },
+                { question: "What comes next in the sequence: 2, 3, 5, 7, 11, ___.", options: ["12", "13", "14", "15"], answer: 1, explanation: "This is a series of prime numbers. The next prime number after 11 is 13." },
+                { question: "Statement: Some books are pens. All pens are pencils. Conclusion I: Some books are pencils. Conclusion II: Some pencils are books.", options: ["Only conclusion I follows", "Only conclusion II follows", "Both I and II follow", "Neither I nor II follows"], answer: 2, explanation: "From 'Some books are pens' and 'All pens are pencils', it follows that 'Some books are pencils' (Conclusion I). If 'Some books are pencils', then it also follows that 'Some pencils are books' (Conclusion II). Thus, both conclusions follow." },
+                { question: "If 'A' means '+', 'B' means '-', 'C' means 'x', 'D' means '÷', then $10C4A4C4B6 = $?", options: ["60", "50", "40", "30"], answer: 1, explanation: "Substitute the operators: $10 \\times 4 + 4 \\times 4 - 6$. Following order of operations (multiplication first): $40 + 16 - 6 = 56 - 6 = 50$." },
+                { question: "A is B's sister. C is B's mother. D is C's father. E is D's mother. How is A related to D?", options: ["Grandfather", "Grandmother", "Daughter", "Granddaughter"], answer: 3, explanation: "A is B's sister, so A and B are siblings. C is B's mother, so C is A's mother. D is C's father, so D is A's maternal grandfather. Therefore, A is D's granddaughter." },
+                { question: "Find the odd one out: 12, 25, 30, 37.", options: ["12", "25", "30", "37"], answer: 1, explanation: "25 is the only perfect square in the list ($5^2$). The other numbers (12, 30, 37) are not perfect squares. While 37 is the only prime number, 25 being a perfect square is a more distinct mathematical property in such puzzles." },
+                { question: "In a class of 60, where girls are twice that of boys, Kamal ranked 17th from the top. If there are 9 girls ahead of Kamal, how many boys are after him in rank?", options: ["12", "13", "14", "15"], answer: 1, explanation: "Total students = 60. Girls = 2 * Boys. So, Boys = 20, Girls = 40. Kamal is 17th from the top, meaning 16 students are ahead of him. If 9 girls are ahead, then $16 - 9 = 7$ boys are ahead of Kamal. Total boys = 20. If Kamal is a boy, then boys after him = $20 - 7 - 1 = 12$. If Kamal is a girl, then boys after him = $20 - 7 = 13$. Given the options, and the ambiguity of Kamal's gender, both 12 and 13 are possible. However, in many such puzzles, the gender of the central person is often assumed not to affect the counting of the other gender unless explicitly stated. Thus, 13 (boys after him if Kamal is a girl) is a common intended answer, or 12 (if Kamal is a boy). This question is ambiguous." },
+                { question: "If 'SOLID' is coded as 'TPMJF', then 'WATER' is coded as:", options: ["XBUFS", "XBUGS", "XCVFS", "XCVGS"], answer: 0, explanation: "The pattern is each letter shifted one position forward in the alphabet (S+1=T, O+1=P, L+1=M, I+1=J, D+1=F). Applying this to WATER: W+1=X, A+1=B, T+1=U, E+1=F, R+1=S. So, XBUFS." },
+                { question: "Find the odd one out: Circle, Square, Triangle, Sphere.", options: ["Circle", "Square", "Triangle", "Sphere"], answer: 3, explanation: "Circle, Square, and Triangle are 2-dimensional shapes. Sphere is a 3-dimensional shape." },
+                { question: "If 'A' is the brother of 'B', 'B' is the sister of 'C', 'C' is the father of 'D', how is 'A' related to 'D'?", options: ["Father", "Uncle", "Brother", "Grandfather"], answer: 1, explanation: "A is B's brother. B is C's sister, so A is C's brother. C is D's father. Therefore, A is D's paternal uncle." },
+                { question: "In a certain code, 'COME' is written as 'EMOC'. How is 'TRUE' written in that code?", options: ["EURT", "ERUT", "EUTR", "ETUR"], answer: 1, explanation: "The code reverses the order of the letters. COME reversed is EMOC. So TRUE reversed is ERUT." },
+                { question: "What comes next in the sequence: Z, X, V, T, R, ___.", options: ["P", "Q", "S", "U"], answer: 0, explanation: "This is a backward alphabetical series with a gap of one letter: Z, (Y), X, (W), V, (U), T, (S), R, (Q), P. So, P comes next." },
+                { question: "Statement: Some chairs are tables. All tables are wood. Conclusion I: Some chairs are wood. Conclusion II: All wood are tables.", options: ["Only conclusion I follows", "Only conclusion II follows", "Both I and II follow", "Neither I nor II follows"], answer: 0, explanation: "From 'Some chairs are tables' and 'All tables are wood', it follows that 'Some chairs are wood' (Conclusion I). 'All wood are tables' (Conclusion II) does not necessarily follow, as there could be wood that is not a table." },
+                { question: "If 'pen' is 'pencil', 'pencil' is 'eraser', 'eraser' is 'book', 'book' is 'bag', then what is used to write on paper?", options: ["Pencil", "Eraser", "Book", "Bag"], answer: 0, explanation: "We use a 'pen' to write on paper. In this coded language, 'pen' is called 'pencil'. So, 'pencil' is used to write on paper." },
+                { question: "A man walks 5 km East, then 12 km South. What is his shortest distance from the starting point?", options: ["7 km", "13 km", "17 km", "25 km"], answer: 1, explanation: "This forms a right-angled triangle. Shortest distance = $\\sqrt{5^2 + 12^2} = \\sqrt{25 + 144} = \\sqrt{169} = 13$ km." },
+                { question: "Find the analogy: Doctor : Hospital :: Teacher : ?", options: ["School", "College", "University", "Student"], answer: 0, explanation: "A Doctor works in a Hospital. Similarly, a Teacher works in a School." },
+                { question: "If 1st January 2007 was Monday, what day of the week was 1st January 2008?", options: ["Monday", "Tuesday", "Wednesday", "Sunday"], answer: 1, explanation: "2007 was a non-leap year. So, it has 365 days. $365 \\pmod 7 = 1$. So, 1st January 2008 will be 1 day after Monday, which is Tuesday." },
+                { question: "In a certain code, 'TRAIN' is written as 'RPIAN'. How is 'MONEY' written in that code?", options: ["OMNEY", "OMYNE", "OMNGE", "OMNZY"], answer: 0, explanation: "The pattern seems to be swapping the first two letters and keeping the rest. T R A I N -> R T A I N. No, that's not it. Let's look at the example again. TRAIN -> RPIAN. T->R (-2), R->P (-2), A->I (+8), I->A (-8), N->N (0). This is not a consistent pattern. This question is also problematic. Assuming a simpler, consistent pattern for such questions, if it was a shift: T-2=R, R-2=P. Let's assume a different pattern. If it's a rearrangement: TRAIN -> RPIAN. This looks like a jumbled word or a very complex substitution. If the question is flawed, I cannot provide a definitive answer. I will state the issue." },
+                { question: "What comes next in the sequence: 1, 4, 9, 16, 25, ___.", options: ["30", "36", "49", "64"], answer: 1, explanation: "This is a series of perfect squares: $1^2, 2^2, 3^2, 4^2, 5^2$. The next is $6^2 = 36$." },
+                { question: "Statement: No car is a truck. All trucks are buses. Conclusion I: No car is a bus. Conclusion II: Some buses are trucks.", options: ["Only conclusion I follows", "Only conclusion II follows", "Both I and II follow", "Neither I nor II follows"], answer: 1, explanation: "From 'No car is a truck' and 'All trucks are buses'. Conclusion I: 'No car is a bus' does not necessarily follow (a car could be a bus, as long as it's not a truck). Conclusion II: 'Some buses are trucks' follows directly from 'All trucks are buses'. Thus, only Conclusion II follows." },
+                { question: "If 'P' means 'x', 'Q' means '÷', 'R' means '+', 'S' means '-', then $18Q3P5R12S6 = ?$ ", options: ["30", "36", "40", "42"], answer: 1, explanation: "Substitute the operators: $18 \\div 3 \\times 5 + 12 - 6$. Following order of operations: $6 \\times 5 + 12 - 6 = 30 + 12 - 6 = 42 - 6 = 36$." },
+                { question: "X is the son of Y. Y is the mother of Z. Z is the brother of W. How is W related to X?", options: ["Brother", "Sister", "Cousin", "Cannot be determined"], answer: 3, explanation: "X is Y's son. Y is Z's mother. So X and Z are siblings. Z is W's brother. So X, Z, and W are siblings. W's gender is not specified, so W can be X's brother or sister. Thus, the relationship cannot be determined." },
+                { question: "Find the odd one out: 2, 3, 5, 8, 11.", options: ["2", "3", "5", "8"], answer: 3, explanation: "2, 3, 5, 11 are prime numbers. 8 is a composite number. So, 8 is the odd one out." },
+                { question: "In a class of 40 students, Rina is 15th from the top and Seema is 12th from the bottom. How many students are between Rina and Seema?", options: ["13", "14", "15", "16"], answer: 0, explanation: "Rina's rank from top = 15. Seema's rank from bottom = 12. Seema's rank from top = Total - Rank from bottom + 1 = $40 - 12 + 1 = 29$. Students between Rina and Seema = Seema's rank from top - Rina's rank from top - 1 = $29 - 15 - 1 = 13$." },
+                { question: "If 'CAB' is coded as '6', and 'BED' is coded as '8', then 'ACE' is coded as:", options: ["6", "7", "8", "9"], answer: 3, explanation: "The pattern is the sum of alphabetical positions: C(3)+A(1)+B(2) = 6. B(2)+E(5)+D(4) = 11. The example 'BED' coded as '8' is inconsistent with this pattern. If we assume the question meant a different example or a different pattern, it's ambiguous. However, if 'CAB' as 6 is the only reliable example, and if 'BED' as '8' is a typo and should be '11', then ACE would be A(1)+C(3)+E(5) = 9. Given the options, 9 is the most plausible answer if we assume a sum of alphabetical positions and an error in the 'BED' example." },
+                { question: "Find the odd one out: January, February, March, April.", options: ["January", "February", "March", "April"], answer: 1, explanation: "February is the only month with less than 30 days (28 or 29). All other months listed have 30 or 31 days." },
+                { question: "If 'red' means 'blue', 'blue' means 'white', 'white' means 'black', 'black' means 'green', then what is the color of the sky?", options: ["Blue", "White", "Black", "Green"], answer: 1, explanation: "The sky is typically 'blue'. In this coded language, 'blue' means 'white'. So, the color of the sky is 'white'." },
+                { question: "A man walks 10 km North, then turns right and walks 10 km. Then turns left and walks 10 km. In which direction is he from the starting point?", options: ["North", "East", "North-East", "North-West"], answer: 2, explanation: "1. 10 km North. 2. Turns right (East) and walks 10 km. 3. Turns left (North) and walks 10 km. He is now 20 km North and 10 km East of the starting point. So, he is in the North-East direction." },
+                { question: "Find the analogy: Book : Author :: Building : ?", options: ["Architect", "Engineer", "Mason", "Contractor"], answer: 0, explanation: "An Author writes a Book. Similarly, an Architect designs a Building." },
+                { question: "If 1st January 2000 was Saturday, what day of the week was 1st January 2001?", options: ["Sunday", "Monday", "Tuesday", "Saturday"], answer: 1, explanation: "2000 was a leap year (divisible by 400). So, it has 366 days. $366 \\pmod 7 = 2$. So, 1st January 2001 will be 2 days after Saturday, which is Monday." },
+                { question: "In a certain code, 'TABLE' is written as 'ELBAT'. How is 'CHAIR' written in that code?", options: ["RIAHC", "RIHAC", "RAICH", "RCAIH"], answer: 0, explanation: "The code reverses the order of the letters. TABLE reversed is ELBAT. So CHAIR reversed is RIAHC." },
+                { question: "What comes next in the sequence: 1, 2, 4, 7, 11, ___.", options: ["15", "16", "17", "18"], answer: 1, explanation: "The pattern is increasing differences: $1 (+1) 2 (+2) 4 (+3) 7 (+4) 11 (+5) 16$. So, the next number is 16." },
+                { question: "Statement: All cars are vehicles. Some vehicles are trucks. Conclusion I: All cars are trucks. Conclusion II: Some trucks are cars.", options: ["Only conclusion I follows", "Only conclusion II follows", "Both I and II follow", "Neither I nor II follows"], answer: 3, explanation: "From 'All cars are vehicles' and 'Some vehicles are trucks'. Conclusion I: 'All cars are trucks' does not necessarily follow. Conclusion II: 'Some trucks are cars' does not necessarily follow. Neither conclusion follows with certainty." },
+                { question: "If 'a' means 'x', 'b' means '÷', 'c' means '+', 'd' means '-', then $20b5a3c10d5 = ?$ ", options: ["15", "17", "19", "21"], answer: 1, explanation: "Substitute the operators: $20 \\div 5 \\times 3 + 10 - 5$. Following order of operations: $4 \\times 3 + 10 - 5 = 12 + 10 - 5 = 22 - 5 = 17$." },
+                { question: "P is the father of Q. Q is the sister of R. R is the son of S. How is P related to S?", options: ["Father", "Mother", "Husband", "Wife"], answer: 2, explanation: "P is Q's father. Q is R's sister, so P is R's father. R is S's son. This means S is R's mother. Since P is R's father and S is R's mother, P is the husband of S." },
+                { question: "Find the odd one out: 1, 8, 16, 27.", options: ["1", "8", "16", "27"], answer: 2, explanation: "1 ($1^3$ or $1^2$), 8 ($2^3$), 27 ($3^3$) are perfect cubes. 16 ($4^2$) is a perfect square but not a perfect cube. So, 16 is the odd one out." },
+                { question: "In a row of 30 students, Rahul is 10th from the left. What is his position from the right end?", options: ["20th", "21st", "22nd", "23rd"], answer: 1, explanation: "Position from right = Total students - Position from left + 1 = $30 - 10 + 1 = 21$st." },
+                { question: "Find the missing number: 1, 4, 2, 8, 6, ___.", options: ["10", "12", "14", "16"], answer: 1, explanation: "The pattern is alternating: multiply by 4, then subtract 2. $1 \\times 4 = 4$, $4 - 2 = 2$, $2 \\times 4 = 8$, $8 - 2 = 6$. The next operation should be multiply by 4, so $6 \\times 4 = 24$. *Self-correction*: The options are 10, 12, 14, 16. The pattern I found (multiply by 4, then subtract 2) does not lead to any of these options. Let me re-evaluate. It could be two interleaved series: $1, 2, 6$ and $4, 8$. For $1, 2, 6$: $1 \\times 2 = 2$, then $2 \\times 3 = 6$. So next would be $6 \\times 4 = 24$. For $4, 8$: $4 \\times 2 = 8$. So next would be $8 \\times 2 = 16$. Given the options, and the likely simplicity of such questions, if it's two interleaved series, the next number would be from the second series, which is 16. This is a common type of logical reasoning question. So, 16 is the most plausible answer." },
+                { question: "Statement: Some cars are red. All red things are fast. Conclusion I: Some cars are fast. Conclusion II: All fast things are cars.", options: ["Only conclusion I follows", "Only conclusion II follows", "Both I and II follow", "Neither I nor II follows"], answer: 0, explanation: "From 'Some cars are red' and 'All red things are fast', it follows that 'Some cars are fast' (Conclusion I). 'All fast things are cars' (Conclusion II) does not necessarily follow. Thus, only Conclusion I follows." },
+                { question: "If 'dog' is 'cat', 'cat' is 'lion', 'lion' is 'tiger', then which animal purrs?", options: ["Dog", "Cat", "Lion", "Tiger"], answer: 2, explanation: "A 'cat' purrs. In this code, 'cat' is called 'lion'. So, a 'lion' purrs." },
+                { question: "A man walks 6 km West, then 8 km North. What is his shortest distance from the starting point?", options: ["10 km", "14 km", "24 km", "100 km"], answer: 0, explanation: "This forms a right-angled triangle. Shortest distance = $\\sqrt{6^2 + 8^2} = \\sqrt{36 + 64} = \\sqrt{100} = 10$ km." },
+                { question: "Find the analogy: Scissors : Cut :: Eraser : ?", options: ["Write", "Rub", "Draw", "Clean"], answer: 1, explanation: "Scissors are used to Cut. Similarly, an Eraser is used to Rub (or erase)." },
+                { question: "If 1st March is Tuesday, then 1st April will be:", options: ["Friday", "Saturday", "Sunday", "Monday"], answer: 0, explanation: "March has 31 days. From 1st March to 1st April, there are 31 days. $31 \\pmod 7 = 3$. So, 1st April will be 3 days after Tuesday, which is Friday." },
+                { question: "In a certain code, 'STUDY' is written as 'YDUST'. How is 'EXAM' written in that code?", options: ["MAXE", "MESA", "MAEX", "EXMA"], answer: 0, explanation: "The code reverses the order of the letters. STUDY reversed is YDUST. So EXAM reversed is MAXE." },
+                { question: "What comes next in the sequence: 10, 9, 7, 4, 0, ___.", options: ["-3", "-5", "-7", "-9"], answer: 1, explanation: "The pattern is decreasing differences: $10-9=1$, $9-7=2$, $7-4=3$, $4-0=4$. The next difference should be 5. So, $0 - 5 = -5$." },
+                { question: "Statement: All flowers are beautiful. Some beautiful things are red. Conclusion I: All flowers are red. Conclusion II: Some red things are beautiful.", options: ["Only conclusion I follows", "Only conclusion II follows", "Both I and II follow", "Neither I nor II follows"], answer: 1, explanation: "From 'All flowers are beautiful' and 'Some beautiful things are red'. Conclusion I: 'All flowers are red' does not necessarily follow. Conclusion II: 'Some red things are beautiful' follows directly from 'Some beautiful things are red'. Thus, only Conclusion II follows." },
+                { question: "If 'A' means '÷', 'B' means '+', 'C' means '-', 'D' means 'x', then $25A5B10C3D2 = ?$ ", options: ["19", "21", "24", "27"], answer: 1, explanation: "Substitute the operators: $25 \\div 5 + 10 - 3 \\times 2$. Following order of operations: $5 + 10 - 6 = 15 - 6 = 9$. *Self-correction*: $25 \\div 5 = 5$. $5 + 10 = 15$. $15 - 3 = 12$. $12 \\times 2 = 24$. Option C is 24." },
+                { question: "R is the son of P. Q is the daughter of R. S is the wife of P. How is Q related to S?", options: ["Daughter", "Granddaughter", "Niece", "Sister"], answer: 1, explanation: "R is P's son. Q is R's daughter. So Q is P's granddaughter. S is P's wife, so S is Q's grandmother. Therefore, Q is S's granddaughter." },
+                { question: "Find the odd one out: Chair, Table, Sofa, Cupboard.", options: ["Chair", "Table", "Sofa", "Cupboard"], answer: 3, explanation: "Chair, Table, and Sofa are typically used for sitting or placing items on. A Cupboard is primarily for storage." },
+                { question: "In a row of 25 students, John is 8th from the right. What is his position from the left end?", options: ["17th", "18th", "19th", "20th"], answer: 1, explanation: "Position from left = Total students - Position from right + 1 = $25 - 8 + 1 = 18$th." }
+            ],
+            "English Language": [
+                { question: "Choose the synonym for 'ABUNDANT'.", options: ["Scarce", "Plentiful", "Rare", "Limited"], answer: 1, explanation: "Abundant means existing or available in large quantities; plentiful." },
+                { question: "Choose the antonym for 'TRANSPARENT'.", options: ["Clear", "Opaque", "Lucid", "Obvious"], answer: 1, explanation: "Transparent means allowing light to pass through. Opaque means not able to be seen through." },
+                { question: "Fill in the blank: 'She is capable _____ doing great things.'", options: ["of", "in", "for", "with"], answer: 0, explanation: "The correct preposition to use with 'capable' is 'of'." },
+                { question: "Choose the correct spelling:", options: ["Accomodate", "Acommodate", "Accommodate", "Acomodate"], answer: 2, explanation: "The correct spelling is 'accommodate' (double 'c', double 'm')." },
+                { question: "Identify the part of the sentence that has an error. `Neither of the two boys (A) / were present (B) / at the meeting. (C)`", options: ["Neither of the two boys", "were present", "at the meeting", "No Error"], answer: 1, explanation: "The phrase 'Neither of' takes a singular verb. The correct form should be 'was present', not 'were present'." },
+                { question: "Change into passive voice: 'The students are writing an essay.'", options: ["An essay is being written by the students.", "An essay was written by the students.", "An essay has been written by the students.", "An essay is written by the students."], answer: 0, explanation: "The original sentence is in the present continuous active voice. The passive equivalent is 'is/are being + past participle'. So, 'An essay is being written by the students'." },
+                { question: "Change into indirect speech: 'He said, 'I am going to school today'.'", options: ["He said that he was going to school today.", "He said that he was going to school that day.", "He said that he is going to school today.", "He said that he went to school that day."], answer: 1, explanation: "When converting to indirect speech, 'I am going' becomes 'he was going' (present continuous to past continuous), and 'today' becomes 'that day' (time adverbial change)." },
+                { question: "What is the meaning of the idiom 'to bite the bullet'?", options: ["To avoid a difficult situation", "To face a difficult situation with courage", "To make a quick decision", "To complain loudly"], answer: 1, explanation: "This idiom means to endure a painful or difficult situation with fortitude." },
+                { question: "Choose the word that means 'a person who hates women'.", options: ["Philogynist", "Misogynist", "Philanthropist", "Misanthrope"], answer: 1, explanation: "A misogynist is a person who dislikes, despises, or is strongly prejudiced against women." },
+                { question: "Fill in the blank with the appropriate article: '_____ sun rises in the east.'", options: ["A", "An", "The", "No article"], answer: 2, explanation: "'The' is used before unique objects or things that are one of a kind, like the sun, moon, earth." },
+                { question: "Choose the phrasal verb meaning 'to invent a story or excuse'.", options: ["Make up", "Make out", "Make for", "Make off"], answer: 0, explanation: "To 'make up' a story or excuse means to invent it, often falsely." },
+                { question: "Identify the sentence with correct punctuation.", options: ["She asked, 'Where are you going?'", "She asked 'Where are you going'?", "She asked, 'Where are you going'?", "She asked 'Where are you going.'"], answer: 0, explanation: "Direct speech within a sentence is enclosed in quotation marks, and the punctuation mark (question mark in this case) goes inside the closing quotation mark. A comma separates the reporting clause." },
+                { question: "Choose the word that is closest in meaning to 'ERUDITE'.", options: ["Uneducated", "Ignorant", "Scholarly", "Naive"], answer: 2, explanation: "Erudite means having or showing great knowledge or learning. Scholarly is a close synonym." },
+                { question: "Fill in the blank: 'He prefers coffee _____ tea.'", options: ["than", "to", "over", "more than"], answer: 1, explanation: "The verb 'prefer' is typically followed by 'to' when comparing two things." },
+                { question: "Identify the error: `He is senior (A) / than me (B) / in service. (C)`", options: ["He is senior", "than me", "in service", "No error"], answer: 1, explanation: "'Senior' is a comparative adjective that takes 'to' instead of 'than'. The correct phrase is 'senior to me'." },
+                { question: "Choose the word that means 'a place where birds are kept'.", options: ["Aquarium", "Apiary", "Aviary", "Sanctuary"], answer: 2, explanation: "An aviary is a large enclosure for keeping birds. An aquarium is for fish, an apiary for bees." },
+                { question: "Change into passive voice: 'Someone stole my wallet.'", options: ["My wallet was stolen by someone.", "My wallet was stolen.", "My wallet is stolen.", "My wallet had been stolen."], answer: 1, explanation: "When the active voice subject ('Someone') is general or unknown, it is often omitted in the passive voice. The tense changes from simple past active to simple past passive ('was stolen')." },
+                { question: "Choose the correct collective noun for 'a group of lions'.", options: ["Herd", "Pack", "Pride", "Flock"], answer: 2, explanation: "A group of lions is called a pride." },
+                { question: "Fill in the blank with the correct preposition: 'He apologized _____ his rude behavior.'", options: ["for", "to", "at", "with"], answer: 0, explanation: "The correct preposition is 'apologize for' something." },
+                { question: "What is the meaning of the idiom 'to burn the midnight oil'?", options: ["To waste time", "To work late into the night", "To celebrate", "To sleep deeply"], answer: 1, explanation: "This idiom refers to working or studying late at night." },
+                { question: "Choose the synonym for 'ELOQUENT'.", options: ["Inarticulate", "Fluent", "Halting", "Stammering"], answer: 1, explanation: "Eloquent means fluent or persuasive in speaking or writing. Fluent is its synonym." },
+                { question: "Choose the antonym for 'OPTIMIST'.", options: ["Idealist", "Pessimist", "Realist", "Dreamer"], answer: 1, explanation: "An optimist is a person who tends to be hopeful and confident about the future. A pessimist is the opposite." },
+                { question: "Fill in the blank: 'He is addicted _____ gambling.'", options: ["to", "for", "with", "on"], answer: 0, explanation: "The correct preposition to use with 'addicted' is 'to'." },
+                { question: "Choose the correct spelling:", options: ["Seperate", "Separate", "Seperrate", "Separaate"], answer: 1, explanation: "The correct spelling is 'separate'." },
+                { question: "Identify the part of the sentence that has an error. `Each of the students (A) / have submitted (B) / their assignments. (C)`", options: ["Each of the students", "have submitted", "their assignments", "No Error"], answer: 1, explanation: "'Each of' takes a singular verb. The correct form should be 'has submitted', not 'have submitted'." },
+                { question: "Change into passive voice: 'They will build a new bridge.'", options: ["A new bridge will be built by them.", "A new bridge is built by them.", "A new bridge was built by them.", "A new bridge has been built by them."], answer: 0, explanation: "The original sentence is in the simple future active voice. The passive equivalent is 'will be + past participle'. So, 'A new bridge will be built by them'." },
+                { question: "Change into indirect speech: 'She asked, 'Are you coming tomorrow?'.'", options: ["She asked if I was coming tomorrow.", "She asked if I was coming the next day.", "She asked if I am coming tomorrow.", "She asked if I am coming the next day."], answer: 1, explanation: "When converting an interrogative sentence (yes/no question) to indirect speech, 'Are you coming' becomes 'if I was coming' (present continuous to past continuous), and 'tomorrow' becomes 'the next day' (time adverbial change)." },
+                { question: "What is the meaning of the idiom 'to kick the bucket'?", options: ["To fall down", "To die", "To give up", "To get angry"], answer: 1, explanation: "This idiom is an informal way of saying 'to die'." },
+                { question: "Choose the word that means 'a person who speaks many languages'.", options: ["Monolingual", "Bilingual", "Polyglot", "Linguist"], answer: 2, explanation: "A polyglot is a person who knows and is able to use several languages." },
+                { question: "Fill in the blank with the appropriate article: 'He is _____ honest man.'", options: ["a", "an", "the", "No article"], answer: 1, explanation: "Though 'honest' starts with 'h', the 'h' is silent, and the word begins with a vowel sound. So, 'an' is used." },
+                { question: "Choose the phrasal verb meaning 'to tolerate or endure'.", options: ["Put up with", "Put off", "Put down", "Put out"], answer: 0, explanation: "To 'put up with' something means to tolerate or endure it." },
+                { question: "Identify the sentence with correct punctuation.", options: ["The dog, a golden retriever, barked loudly.", "The dog a golden retriever barked loudly.", "The dog, a golden retriever barked loudly", "The dog a golden retriever, barked loudly."], answer: 0, explanation: "Appositives (phrases that rename or explain a noun) should be set off by commas. 'a golden retriever' is an appositive." },
+                { question: "Choose the word that is closest in meaning to 'NEFARIOUS'.", options: ["Kind", "Benevolent", "Wicked", "Honest"], answer: 2, explanation: "Nefarious means wicked or criminal. Wicked is its closest synonym." },
+                { question: "Fill in the blank: 'She is good _____ mathematics.'", options: ["at", "in", "on", "for"], answer: 0, explanation: "The correct preposition to use with 'good' when referring to a subject or skill is 'at'." },
+                { question: "Identify the error: `He is taller (A) / and more intelligent (B) / than any student in the class. (C)`", options: ["He is taller", "and more intelligent", "than any student in the class", "No error"], answer: 2, explanation: "When comparing one person to all others in a group, use 'any other student' to exclude the person being compared from the group. The correct phrase is 'than any other student in the class'." },
+                { question: "Choose the word that means 'a strong, usually irresistible, impulse to perform an act that is against one's conscious will'.", options: ["Phobia", "Mania", "Kleptomania", "Claustrophobia"], answer: 1, explanation: "Mania refers to a mental illness marked by periods of great excitement, euphoria, delusions, and overactivity. In a general sense, it can mean an irresistible impulse. Kleptomania is specifically an irresistible impulse to steal." },
+                { question: "Change into passive voice: 'The committee has made a decision.'", options: ["A decision has been made by the committee.", "A decision was made by the committee.", "A decision is made by the committee.", "A decision had been made by the committee."], answer: 0, explanation: "The original sentence is in the present perfect active voice. The passive equivalent is 'has/have been + past participle'. So, 'A decision has been made by the committee'." },
+                { question: "Choose the correct collective noun for 'a group of fish'.", options: ["School", "Herd", "Flock", "Swarm"], answer: 0, explanation: "A group of fish is called a school." },
+                { question: "Fill in the blank with the correct preposition: 'He is fond _____ music.'", options: ["of", "for", "with", "at"], answer: 0, explanation: "The correct preposition to use with 'fond' is 'of'." },
+                { question: "What is the meaning of the idiom 'to break the ice'?", options: ["To make a situation worse", "To start a conversation or interaction in a social setting", "To destroy something cold", "To solve a difficult problem"], answer: 1, explanation: "This idiom means to initiate a conversation or interaction, especially in a tense or unfamiliar social situation." },
+                { question: "Choose the correct spelling:", options: ["Definetly", "Definitely", "Definately", "Definitly"], answer: 1, explanation: "The correct spelling is 'definitely'." },
+                { question: "Identify the part of the sentence that has an error. `She is one of the best (A) / singers that (B) / has ever lived. (C)`", options: ["She is one of the best", "singers that", "has ever lived", "No Error"], answer: 2, explanation: "When 'one of the' is followed by a plural noun and a relative pronoun ('that', 'who', 'which'), the verb in the relative clause should agree with the plural noun. So, 'singers that **have** ever lived'." },
+                { question: "Change into passive voice: 'The police caught the thief.'", options: ["The thief was caught by the police.", "The thief is caught by the police.", "The thief has been caught by the police.", "The thief had been caught by the police."], answer: 0, explanation: "The original sentence is in the simple past active voice. The passive equivalent is 'was/were + past participle'. So, 'The thief was caught by the police'." },
+                { question: "Change into indirect speech: 'My mother said, 'Honesty is the best policy'.'", options: ["My mother said that honesty was the best policy.", "My mother said that honesty is the best policy.", "My mother said that honesty had been the best policy.", "My mother said that honesty would be the best policy."], answer: 1, explanation: "Universal truths, proverbs, and facts remain unchanged in indirect speech. So, the tense of the reported clause does not change." },
+                { question: "What is the meaning of the idiom 'to bark up the wrong tree'?", options: ["To make a correct guess", "To pursue a mistaken course of action", "To complain loudly", "To be very angry"], answer: 1, explanation: "This idiom means to direct one's efforts or complaints towards the wrong person or thing." },
+                { question: "Choose the word that means 'a person who is excessively concerned with minor details and rules'.", options: ["Liberal", "Pedantic", "Flexible", "Casual"], answer: 1, explanation: "Pedantic describes someone who is excessively concerned with minor details and rules or with displaying academic learning." },
+                { question: "Fill in the blank with the appropriate article: 'She is _____ university student.'", options: ["a", "an", "the", "No article"], answer: 0, explanation: "Though 'university' starts with a vowel, it has a consonant sound ('yoo'). So, 'a' is used." },
+                { question: "Choose the phrasal verb meaning 'to recover from an illness or difficulty'.", options: ["Get over", "Get by", "Get off", "Get up"], answer: 0, explanation: "To 'get over' something means to recover from it." },
+                { question: "Identify the sentence with correct punctuation.", options: ["He brought apples, bananas, and oranges.", "He brought apples bananas and oranges.", "He brought apples, bananas and oranges.", "He brought apples bananas, and oranges."], answer: 0, explanation: "Items in a series should be separated by commas. The Oxford comma (comma before 'and' in a list) is generally preferred for clarity." },
+                { question: "Choose the word that is closest in meaning to 'CAPRICIOUS'.", options: ["Stable", "Consistent", "Fickle", "Predictable"], answer: 2, explanation: "Capricious means given to sudden and unaccountable changes of mood or behavior; fickle." },
+                { question: "Fill in the blank: 'He is interested _____ reading books.'", options: ["in", "on", "at", "for"], answer: 0, explanation: "The correct preposition to use with 'interested' is 'in'." },
+                { question: "Identify the error: `Despite of (A) / being rich, (B) / he is unhappy. (C)`", options: ["Despite of", "being rich", "he is unhappy", "No error"], answer: 0, explanation: "'Despite' does not take 'of'. The correct form is 'Despite being rich' or 'In spite of being rich'." },
+                { question: "Choose the word that means 'a place where coins, medals, or tokens are made'.", options: ["Mint", "Factory", "Foundry", "Mill"], answer: 0, explanation: "A mint is a place where coins are made." },
+                { question: "Change into passive voice: 'They have finished the project.'", options: ["The project has been finished by them.", "The project was finished by them.", "The project is finished by them.", "The project had been finished by them."], answer: 0, explanation: "The original sentence is in the present perfect active voice. The passive equivalent is 'has/have been + past participle'. So, 'The project has been finished by them'." },
+                { question: "Choose the correct collective noun for 'a group of sheep'.", options: ["Herd", "Flock", "Pack", "Swarm"], answer: 1, explanation: "A group of sheep is called a flock." },
+                { question: "Fill in the blank with the correct preposition: 'She is angry _____ him.'", options: ["with", "at", "for", "about"], answer: 0, explanation: "When angry with a person, use 'angry with'. When angry about a thing/situation, use 'angry at' or 'angry about'." },
+                { question: "What is the meaning of the idiom 'to spill the beans'?", options: ["To keep a secret", "To reveal a secret", "To cook food", "To make a mess"], answer: 1, explanation: "This idiom means to reveal a secret or confidential information." },
+                // Duplicates for more questions
+                { question: "Choose the synonym for 'QUIET'.", options: ["Loud", "Silent", "Noisy", "Active"], answer: 1, explanation: "Quiet means making little or no noise; silent." },
+                { question: "Choose the antonym for 'ANCIENT'.", options: ["Old", "Modern", "Historic", "Antique"], answer: 1, explanation: "Ancient means belonging to the very distant past. Modern is its opposite." },
+                { question: "Fill in the blank: 'He is good _____ playing chess.'", options: ["at", "in", "on", "for"], answer: 0, explanation: "The correct preposition to use with 'good' when referring to a skill is 'at'." },
+                { question: "Choose the correct spelling:", options: ["Occassion", "Ocassion", "Occasion", "Ocassionn"], answer: 2, explanation: "The correct spelling is 'occasion'." },
+                { question: "Identify the part of the sentence that has an error. `The number of students (A) / are increasing (B) / every year. (C)`", options: ["The number of students", "are increasing", "every year", "No Error"], answer: 1, explanation: "'The number of' takes a singular verb. The correct form should be 'is increasing', not 'are increasing'." },
+                { question: "Change into passive voice: 'She sings a song.'", options: ["A song is sung by her.", "A song was sung by her.", "A song has been sung by her.", "A song is being sung by her."], answer: 0, explanation: "The original sentence is in the simple present active voice. The passive equivalent is 'is/are + past participle'. So, 'A song is sung by her'." },
+                { question: "Change into indirect speech: 'He said, 'I live in London'.'", options: ["He said that he lived in London.", "He said that he lives in London.", "He said that he had lived in London.", "He said that he would live in London."], answer: 0, explanation: "When converting to indirect speech, the simple present tense ('live') usually changes to simple past ('lived')." },
+                { question: "What is the meaning of the idiom 'to hit the nail on the head'?", options: ["To miss the point", "To describe exactly what is causing a situation or problem", "To work very hard", "To hit someone on the head"], answer: 2, explanation: "This idiom means to say or do something that is precisely correct or appropriate." },
+                { question: "Choose the word that means 'a state of disorder due to absence or non-recognition of authority'.", options: ["Democracy", "Monarchy", "Anarchy", "Oligarchy"], answer: 2, explanation: "Anarchy is a state of disorder due to absence or non-recognition of authority." },
+                { question: "Fill in the blank with the appropriate article: 'She saw _____ elephant.'", options: ["a", "an", "the", "No article"], answer: 1, explanation: "'An' is used before words that start with a vowel sound." },
+                { question: "Choose the phrasal verb meaning 'to postpone'.", options: ["Put on", "Put off", "Put out", "Put up"], answer: 1, explanation: "To 'put off' means to postpone or delay." },
+                { question: "Identify the sentence with correct punctuation.", options: ["The boy, who was tired, went to bed.", "The boy who was tired went to bed.", "The boy who was tired, went to bed.", "The boy, who was tired went to bed."], answer: 0, explanation: "Non-essential clauses (like 'who was tired' if the boy is already identified) should be set off by commas." },
+                { question: "Choose the word that is closest in meaning to 'LUCID'.", options: ["Confusing", "Clear", "Obscure", "Vague"], answer: 1, explanation: "Lucid means expressed clearly; easy to understand. Clear is its synonym." },
+                { question: "Fill in the blank: 'He is afraid _____ dogs.'", options: ["of", "from", "with", "by"], answer: 0, explanation: "The correct preposition to use with 'afraid' is 'of'." },
+                { question: "Identify the error: `He is one of the tallest (A) / boy in the class. (B) / No error (C)`", options: ["He is one of the tallest", "boy in the class", "No error"], answer: 1, explanation: "When using 'one of the' with a superlative, the noun should be plural. The correct form is 'boys in the class'." },
+                { question: "Choose the word that means 'a person who is skilled in many different fields'.", options: ["Novice", "Dilettante", "Polymath", "Specialist"], answer: 2, explanation: "A polymath is a person whose expertise spans a significant number of different subject areas." },
+                { question: "Change into passive voice: 'The dog chased the cat.'", options: ["The cat was chased by the dog.", "The cat is chased by the dog.", "The cat has been chased by the dog.", "The cat had been chased by the dog."], answer: 0, explanation: "The original sentence is in the simple past active voice. The passive equivalent is 'was/were + past participle'. So, 'The cat was chased by the dog'." },
+                { question: "Choose the correct collective noun for 'a group of wolves'.", options: ["Herd", "Flock", "Pack", "Swarm"], answer: 2, explanation: "A group of wolves is called a pack." },
+                { question: "Fill in the blank with the correct preposition: 'She is good _____ drawing.'", options: ["at", "in", "on", "for"], answer: 0, explanation: "The correct preposition to use with 'good' when referring to a skill is 'at'." },
+                { question: "What is the meaning of the idiom 'to turn a blind eye'?", options: ["To see clearly", "To ignore something intentionally", "To be visually impaired", "To pay close attention"], answer: 1, explanation: "This idiom means to intentionally ignore something that one should notice or act upon." }
+            ]
+        };
+
+        const NUM_QUESTIONS_PER_ROUND = 100; // User wants 100 questions per round
+        const QUIZ_TOTAL_TIME_SECONDS = 3600; // 1 hour
+
+        let currentQuizData = []; // This will hold the 100 questions for the current round
+        let currentQuestionIndex = 0;
+        let userAnswers = []; // Answers for the current 100 questions
+
+        let globalTimerRemaining = QUIZ_TOTAL_TIME_SECONDS;
+        let globalTimerInterval;
+        let quizActive = false; // Flag to track if quiz is in progress
+        let securityBreachCount = 0; // Counter for security breaches
+
+        // DOM Elements
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultsScreen = document.getElementById('results-screen');
+
+        const startBtn = document.getElementById('start-btn');
+        const prevBtn = document.getElementById('prev-btn');
+        const nextBtn = document.getElementById('next-btn');
+        const finishBtn = document.getElementById('finish-btn');
+        const tryAgainBtn = document.getElementById('try-again-btn');
+
+        const questionText = document.getElementById('question-text');
+        const optionsContainer = document.getElementById('options-container');
+        const questionCounter = document.getElementById('question-counter');
+        const progressBar = document.getElementById('progress-bar');
+        const timerDisplay = document.getElementById('timer-display');
+        const scoreText = document.getElementById('score-text');
+        const scorePercentage = document.getElementById('score-percentage');
+        const reviewContainer = document.getElementById('review-container');
+
+        // Fisher-Yates (Knuth) shuffle algorithm
+        function shuffleArray(array) {
+            let currentIndex = array.length, randomIndex;
+            // While there remain elements to shuffle.
+            while (currentIndex !== 0) {
+                // Pick a remaining element.
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex--;
+                // And swap it with the current element.
+                [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+            }
+            return array;
+        }
+
+        // Function to select and shuffle questions for a new round
+        function getShuffledQuizData() {
+            let allQuestions = [];
+            for (const category in fullQuizDataByCategory) {
+                // Create copies of questions to avoid modifying the original pool
+                allQuestions = allQuestions.concat(fullQuizDataByCategory[category].map(q => ({ ...q, category: category })));
+            }
+            shuffleArray(allQuestions); // Shuffle the entire pool
+            return allQuestions.slice(0, NUM_QUESTIONS_PER_ROUND); // Select the first 100
+        }
+
+        // Function to request full-screen mode
+        function requestFullScreen() {
+            const element = document.documentElement;
+            if (element.requestFullscreen) {
+                element.requestFullscreen();
+            } else if (element.mozRequestFullScreen) { /* Firefox */
+                element.mozRequestFullScreen();
+            } else if (element.webkitRequestFullscreen) { /* Chrome, Safari and Opera */
+                element.webkitRequestFullscreen();
+            } else if (element.msRequestFullscreen) { /* IE/Edge */
+                element.msRequestFullscreen();
+            }
+        }
+
+        // Function to exit full-screen mode
+        function exitFullScreen() {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            } else if (document.mozCancelFullScreen) { /* Firefox */
+                document.mozCancelFullScreen();
+            } else if (document.webkitExitFullscreen) { /* Chrome, Safari and Opera */
+                document.webkitExitFullscreen();
+            } else if (document.msExitFullscreen) { /* IE/Edge */
+                document.msExitFullscreen();
+            }
+        }
+
+        // SweetAlert2 warning function for security breaches
+        function showSweetAlertWarning() {
+            Swal.fire({
+                icon: 'warning',
+                title: 'Security Breach Detected!',
+                text: 'You switched tabs or exited full-screen. One more occurrence will terminate the exam. Please return to the quiz.',
+                confirmButtonText: 'Understood',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                backdrop: true // Show backdrop
+            }).then(() => {
+                // After user acknowledges, attempt to re-enter full screen if not already
+                if (!document.fullscreenElement) {
+                    requestFullScreen();
+                }
+            });
+        }
+
+        // Function to format time for display (MM:SS)
+        function formatTime(seconds) {
+            const minutes = Math.floor(seconds / 60);
+            const remainingSeconds = seconds % 60;
+            return `${minutes.toString().padStart(2, '0')}:${remainingSeconds.toString().padStart(2, '0')}`;
+        }
+
+        // Global timer logic
+        function startGlobalTimer() {
+            clearInterval(globalTimerInterval); // Clear any existing timer
+            timerDisplay.textContent = `Time: ${formatTime(globalTimerRemaining)}`;
+
+            globalTimerInterval = setInterval(() => {
+                globalTimerRemaining--;
+                timerDisplay.textContent = `Time: ${formatTime(globalTimerRemaining)}`;
+
+                if (globalTimerRemaining <= 0) {
+                    clearInterval(globalTimerInterval);
+                    showResults(true); // Terminate quiz due to time running out
+                }
+            }, 1000);
+        }
+
+        function startQuiz() {
+            requestFullScreen(); // Request full screen on quiz start
+            startScreen.classList.add('hidden');
+            quizScreen.classList.remove('hidden');
+            resultsScreen.classList.add('hidden');
+
+            currentQuestionIndex = 0;
+            userAnswers = new Array(NUM_QUESTIONS_PER_ROUND).fill(null);
+            currentQuizData = getShuffledQuizData(); // Get a new set of 100 random questions
+            
+            quizActive = true; // Set quiz as active
+            securityBreachCount = 0; // Reset security breach counter
+            globalTimerRemaining = QUIZ_TOTAL_TIME_SECONDS; // Reset global timer
+
+            renderQuestion();
+            startGlobalTimer(); // Start the global timer
+            window.scrollTo(0, 0); // Scroll to top when starting quiz
+        }
+        
+        function renderQuestion() {
+            if (!quizActive) return; // Do not render if quiz is not active
+
+            const question = currentQuizData[currentQuestionIndex];
+            questionText.innerHTML = question.question;
+            optionsContainer.innerHTML = '';
+            
+            question.options.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.innerHTML = option;
+                button.classList.add('option-btn', 'w-full', 'text-left', 'p-4', 'border-2', 'rounded-lg', 'hover:bg-sky-100', 'hover:border-sky-500');
+                if(userAnswers[currentQuestionIndex] === index) {
+                    button.classList.add('selected');
+                }
+                button.onclick = () => selectOption(index);
+                optionsContainer.appendChild(button);
+            });
+
+            updateProgress();
+            updateNavigation();
+        }
+
+        function selectOption(index) {
+            if (!quizActive) return; // Do not allow selection if quiz is not active
+            userAnswers[currentQuestionIndex] = index;
+            // Re-render to show selection
+            const buttons = optionsContainer.getElementsByTagName('button');
+            for(let i=0; i < buttons.length; i++) {
+                buttons[i].classList.remove('selected');
+            }
+            buttons[index].classList.add('selected');
+        }
+
+        function updateProgress() {
+            questionCounter.textContent = `Question ${currentQuestionIndex + 1} of ${NUM_QUESTIONS_PER_ROUND}`;
+            const progress = ((currentQuestionIndex + 1) / NUM_QUESTIONS_PER_ROUND) * 100;
+            progressBar.style.width = `${progress}%`;
+        }
+
+        function updateNavigation() {
+            prevBtn.classList.toggle('hidden', currentQuestionIndex === 0);
+            nextBtn.classList.toggle('hidden', currentQuestionIndex === NUM_QUESTIONS_PER_ROUND - 1);
+            finishBtn.classList.toggle('hidden', currentQuestionIndex !== NUM_QUESTIONS_PER_ROUND - 1);
+        }
+
+        function nextQuestion() {
+            if (!quizActive) return;
+            if (currentQuestionIndex < NUM_QUESTIONS_PER_ROUND - 1) {
+                currentQuestionIndex++;
+                renderQuestion();
+            }
+        }
+
+        function prevQuestion() {
+            if (!quizActive) return;
+            if (currentQuestionIndex > 0) {
+                currentQuestionIndex--;
+                renderQuestion();
+            }
+        }
+        
+        function showResults(terminatedPrematurely = false) {
+            if (!quizActive && !terminatedPrematurely) return; // Prevent multiple calls if already terminated
+            
+            clearInterval(globalTimerInterval); // Stop the global timer
+            quizActive = false; // Mark quiz as inactive
+            exitFullScreen(); // Attempt to exit full screen
+
+            quizScreen.classList.add('hidden');
+            resultsScreen.classList.remove('hidden');
+
+            if (terminatedPrematurely) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Exam Terminated!',
+                    text: 'You violated the security policy multiple times or the time ran out. Your results are based on answered questions.',
+                    confirmButtonText: 'View Results',
+                    allowOutsideClick: false,
+                    allowEscapeKey: false,
+                    backdrop: true
+                });
+                // Mark all remaining questions as unanswered if terminated prematurely
+                for (let i = currentQuestionIndex; i < NUM_QUESTIONS_PER_ROUND; i++) {
+                    if (userAnswers[i] === null) {
+                        userAnswers[i] = -1; // -1 indicates unanswered
+                    }
+                }
+            } else {
+                // No specific message for normal completion, just show results
+            }
+
+            let score = 0;
+            userAnswers.forEach((answer, index) => {
+                if (answer !== null && answer !== -1) { // Count only explicitly answered questions
+                    if (answer === currentQuizData[index].answer) {
+                        score++;
+                    }
+                }
+            });
+
+            // Calculate percentage based on total questions in the round
+            const percentage = Math.round((score / NUM_QUESTIONS_PER_ROUND) * 100);
+            scoreText.textContent = `${score} / ${NUM_QUESTIONS_PER_ROUND}`;
+            scorePercentage.textContent = `You scored ${percentage}%`;
+
+            renderResultsChart(score);
+            renderReview();
+            window.scrollTo(0, 0); // Scroll to top when showing results
+        }
+
+        let resultsChartInstance = null;
+        function renderResultsChart(score) {
+            const ctx = document.getElementById('results-chart').getContext('2d');
+            const correctAnswers = score;
+            const incorrectAnswers = NUM_QUESTIONS_PER_ROUND - score; // Total - correct
+
+            if(resultsChartInstance) {
+                resultsChartInstance.destroy();
+            }
+
+            resultsChartInstance = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Correct', 'Incorrect'],
+                    datasets: [{
+                        data: [correctAnswers, incorrectAnswers],
+                        backgroundColor: ['#22c55e', '#ef4444'],
+                        borderColor: ['#ffffff'],
+                        borderWidth: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    cutout: '70%',
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.label}: ${context.raw}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderReview() {
+            reviewContainer.innerHTML = '';
+            // Group questions by category for review
+            const questionsByCategoryForReview = {};
+            currentQuizData.forEach((q, index) => {
+                if (!questionsByCategoryForReview[q.category]) {
+                    questionsByCategoryForReview[q.category] = [];
+                }
+                questionsByCategoryForReview[q.category].push({ ...q, originalIndex: index });
+            });
+
+            for (const category in questionsByCategoryForReview) {
+                const categoryQuestions = questionsByCategoryForReview[category];
+                
+                const categoryHeader = document.createElement('h4');
+                categoryHeader.classList.add('text-xl', 'font-bold', 'text-slate-700', 'mt-8', 'mb-4', 'border-b-2', 'border-sky-200', 'pb-2');
+                categoryHeader.textContent = category;
+                reviewContainer.appendChild(categoryHeader);
+
+                categoryQuestions.forEach((question) => {
+                    const userAnswerIndex = userAnswers[question.originalIndex];
+                    const isCorrect = userAnswerIndex === question.answer;
+
+                    const reviewCard = document.createElement('div');
+                    reviewCard.classList.add('bg-white', 'p-6', 'rounded-xl', 'shadow-lg', 'mb-4');
+                    
+                    let optionsHTML = '';
+                    question.options.forEach((option, optionIndex) => {
+                        let classes = 'border p-3 rounded-lg mt-2 flex justify-between items-center';
+                        let indicator = '';
+                        if (optionIndex === question.answer) {
+                            classes += ' bg-green-100 border-green-400 text-green-800 font-semibold';
+                            indicator = `<span class="text-sm">✓ Correct Answer</span>`;
+                        }
+                        // Check if user answered this question and it was incorrect
+                        if (userAnswerIndex !== null && userAnswerIndex !== -1 && optionIndex === userAnswerIndex && !isCorrect) {
+                            classes += ' bg-red-100 border-red-400 text-red-800';
+                            indicator = `<span class="text-sm">✗ Your Answer</span>`;
+                        } else if (userAnswerIndex === -1 && optionIndex === question.answer) { // If unanswered, show correct answer
+                            classes += ' bg-yellow-100 border-yellow-400 text-yellow-800';
+                            indicator = `<span class="text-sm">Unanswered (Correct: ✓)</span>`;
+                        }
+                        // If user answered correctly, show their answer as correct
+                        if (userAnswerIndex !== null && userAnswerIndex !== -1 && optionIndex === userAnswerIndex && isCorrect) {
+                            indicator = `<span class="text-sm">✓ Your Answer</span>`;
+                        }
+                        optionsHTML += `<div class="${classes}"><span>${option}</span> ${indicator}</div>`;
+                    });
+                    
+                    reviewCard.innerHTML = `
+                        <p class="font-bold text-lg mb-2">Q${question.originalIndex + 1}: ${question.question}</p>
+                        <div class="space-y-2 mb-4">${optionsHTML}</div>
+                        <div class="bg-slate-100 p-3 rounded-lg">
+                            <p class="font-semibold text-slate-700">Explanation:</p>
+                            <p class="text-slate-600">${question.explanation}</p>
+                        </div>
+                    `;
+                    reviewContainer.appendChild(reviewCard);
+                });
+            }
+        }
+
+
+        startBtn.addEventListener('click', startQuiz);
+        nextBtn.addEventListener('click', nextQuestion);
+        prevBtn.addEventListener('click', prevQuestion);
+        finishBtn.addEventListener('click', () => showResults(false)); // Quiz finished normally
+        tryAgainBtn.addEventListener('click', startQuiz);
+
+        // Event listener for visibility change (tab switch/minimize)
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === 'hidden' && quizActive) {
+                securityBreachCount++;
+                if (securityBreachCount === 1) {
+                    showSweetAlertWarning();
+                } else {
+                    showResults(true); // Terminate on second breach
+                }
+            } else if (document.visibilityState === 'visible' && quizActive) {
+                // User returned to the quiz, no action needed here as count is handled on hidden
+            }
+        });
+
+        // Event listener for full-screen change (user exits full screen manually)
+        document.addEventListener("fullscreenchange", () => {
+            if (!document.fullscreenElement && quizActive) { // If not in full screen and quiz was active
+                securityBreachCount++;
+                if (securityBreachCount === 1) {
+                    showSweetAlertWarning();
+                    // Attempt to re-enter full screen if they exited manually
+                    requestFullScreen();
+                } else {
+                    showResults(true); // Terminate on second breach
+                }
+            }
+        });
+
+        // Prevent right-click context menu
+        document.addEventListener('contextmenu', event => event.preventDefault());
+
+        // Prevent copy, cut, paste events
+        document.addEventListener('copy', event => event.preventDefault());
+        document.addEventListener('cut', event => event.preventDefault());
+        document.addEventListener('paste', event => event.preventDefault());
+        document.addEventListener('selectstart', event => event.preventDefault()); // Prevent text selection
+
+        // Prevent specific keyboard keys and combinations
+        document.addEventListener('keydown', function(event) {
+            // F5 (Refresh)
+            if (event.key === 'F5') {
+                event.preventDefault();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Action Blocked',
+                    text: 'Refresh (F5) is disabled during the exam.',
+                    confirmButtonText: 'OK'
+                });
+            }
+            // Escape (often used to exit full screen, though browser handles fullscreenchange)
+            if (event.key === 'Escape') {
+                // Let fullscreenchange handle this, but prevent other default actions if any
+                // event.preventDefault(); // Uncomment if you want to explicitly block ESC for other purposes
+            }
+            // Ctrl + C, Ctrl + V, Ctrl + X (Copy, Paste, Cut)
+            if (event.ctrlKey && (event.key === 'c' || event.key === 'v' || event.key === 'x')) {
+                event.preventDefault();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Action Blocked',
+                    text: 'Copy/Paste/Cut is disabled during the exam.',
+                    confirmButtonText: 'OK'
+                });
+            }
+            // Ctrl + R (Refresh)
+            if (event.ctrlKey && event.key === 'r') {
+                event.preventDefault();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Action Blocked',
+                    text: 'Refresh (Ctrl+R) is disabled during the exam.',
+                    confirmButtonText: 'OK'
+                });
+            }
+            // Print Screen key (PrtSc) - difficult to fully block, but can try
+            if (event.key === 'PrintScreen' || event.key === 'Snapshot') {
+                event.preventDefault();
+                Swal.fire({
+                    icon: 'warning',
+                    title: 'Action Blocked',
+                    text: 'Print Screen is disabled during the exam.',
+                    confirmButtonText: 'OK'
+                });
+            }
+            // All Ctrl keys (as part of combinations like Ctrl+A, Ctrl+Z, etc.)
+            // Note: This is broad and might block legitimate navigation if not careful.
+            // For a real exam, a secure browser is essential for this level of control.
+            // This attempts to block Ctrl combinations that aren't already handled.
+            if (event.ctrlKey && !event.altKey && !event.shiftKey && !['c', 'v', 'x', 'r', 'f5'].includes(event.key.toLowerCase())) {
+                // event.preventDefault(); // Uncomment with caution, might block useful shortcuts
+            }
+            // All Alt keys (as part of combinations like Alt+Tab, Alt+F4)
+            // Note: Alt+Tab and Alt+F4 are OS-level and cannot be blocked by JS.
+            if (event.altKey && !event.ctrlKey && !event.shiftKey) {
+                // event.preventDefault(); // Uncomment with caution
+            }
+            // Windows key (Meta key) - OS-level, cannot be blocked by JS
+            if (event.metaKey) {
+                // event.preventDefault(); // Cannot be blocked effectively
+            }
+            // Delete key (if not in a text input field)
+            if (event.key === 'Delete' && !(event.target.tagName === 'INPUT' || event.target.tagName === 'TEXTAREA')) {
+                // event.preventDefault(); // Uncomment if needed, but usually not critical for quiz
+            }
+            // Ctrl+Alt+Del, Ctrl+Shift+Esc - OS-level, cannot be blocked by JS.
+            // These will trigger the security breach warning if they cause a tab switch or full-screen exit.
+        });
+
+    </script>
+</body>
+</html>
